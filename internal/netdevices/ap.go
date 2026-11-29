@@ -70,16 +70,14 @@ type apStatus struct {
 		Clients int    `json:"clients"`
 	} `json:"radios"`
 	Devices []struct {
-		MAC       string  `json:"mac"`
-		Interface string  `json:"interface"`
-		SSID      string  `json:"ssid"`
-		Band      string  `json:"band"`
-		Signal    *int    `json:"signal_dbm"`
-		RxBytes   uint64  `json:"rx_bytes"`
-		TxBytes   uint64  `json:"tx_bytes"`
-		RxMbps    float64 `json:"rx_mbps"`
-		TxMbps    float64 `json:"tx_mbps"`
-		Connected int64   `json:"connected_seconds"`
+		MAC       string `json:"mac"`
+		Interface string `json:"interface"`
+		SSID      string `json:"ssid"`
+		Band      string `json:"band"`
+		Signal    *int   `json:"signal_dbm"`
+		RxBytes   uint64 `json:"rx_bytes"`
+		TxBytes   uint64 `json:"tx_bytes"`
+		Connected int64  `json:"connected_seconds"`
 	} `json:"devices"`
 	DevicesKnown bool `json:"devices_known"`
 }
@@ -208,7 +206,7 @@ func apRecord(st apStatus) Record {
 			continue
 		}
 		r.Clients = append(r.Clients, Client{MAC: mac, Port: radioOf(d.Interface), SSID: d.SSID, Band: d.Band, Signal: d.Signal,
-			RxMbps: d.RxMbps, TxMbps: d.TxMbps, ConnectedSeconds: d.Connected})
+			ConnectedSeconds: d.Connected})
 	}
 	return r
 }

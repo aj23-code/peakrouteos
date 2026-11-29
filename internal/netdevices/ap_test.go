@@ -16,7 +16,7 @@ import (
 
 const apJSON = `{"ports":[{"name":"eth0","kind":"port","state":"up","speed":"1000Mb/s"},{"name":"wlan2","kind":"link","state":"","ssid":"Upstairs","connected":true}],
 "radios":[{"name":"wlan0","band":"5 GHz","channel":36,"up":true,"clients":1},{"name":"wlan1","band":"2.4 GHz","channel":6,"up":false,"clients":0}],
-"devices":[{"mac":"A8:BB:CC:00:00:01","interface":"wlan0_1","ssid":"Guest","band":"5 GHz","signal_dbm":-61,"rx_mbps":72,"tx_mbps":144,"connected_seconds":90}],"devices_known":true}`
+"devices":[{"mac":"A8:BB:CC:00:00:01","interface":"wlan0_1","ssid":"Guest","band":"5 GHz","signal_dbm":-61,"connected_seconds":90}],"devices_known":true}`
 
 func TestTheMonitoringTokenIsKeptHashedAndOpensOnlyTheStatusPath(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "monitor.json")
@@ -98,7 +98,7 @@ func TestTheAccessPointDriverTrustsTheFirstCertificateAndRefusesAnotherOne(t *te
 		t.Errorf("%+v", rec.Ports[2:])
 	}
 	// the station on the second network of the adapter is placed on the adapter, with its Wi-Fi
-	if len(rec.Clients) != 1 || rec.Clients[0].MAC != "a8:bb:cc:00:00:01" || rec.Clients[0].Port != "wlan0" || rec.Clients[0].SSID != "Guest" || rec.Clients[0].Signal == nil || *rec.Clients[0].Signal != -61 || rec.Clients[0].RxMbps != 72 || rec.Clients[0].TxMbps != 144 || rec.Clients[0].ConnectedSeconds != 90 {
+	if len(rec.Clients) != 1 || rec.Clients[0].MAC != "a8:bb:cc:00:00:01" || rec.Clients[0].Port != "wlan0" || rec.Clients[0].SSID != "Guest" || rec.Clients[0].Signal == nil || *rec.Clients[0].Signal != -61 || rec.Clients[0].ConnectedSeconds != 90 {
 		t.Errorf("%+v", rec.Clients)
 	}
 

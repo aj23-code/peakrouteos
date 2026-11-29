@@ -44,22 +44,11 @@ window.DevicePage = (function () {
         if (ago < 86400 * 1.5 && new Date().getDate() === d.getDate()) return 'today ' + hm;
         return d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ' ' + hm;
     }
-    function durationText(sec) {
-        if (sec < 90) return Math.round(sec) + ' s';
-        const m = Math.round(sec / 60);
-        if (m < 90) return m + ' min';
-        const h = Math.floor(m / 60);
-        return h < 48 ? h + ' h ' + (m % 60) + ' min' : Math.floor(h / 24) + ' d ' + (h % 24) + ' h';
-    }
     function niceCeil(v) {
         if (v <= 0) return 1;
         const p = Math.pow(10, Math.floor(Math.log10(v)));
         const n = v / p;
         return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p;
-    }
-    function signalText(dbm) {
-        const q = dbm >= -55 ? 'excellent' : dbm >= -65 ? 'good' : dbm >= -75 ? 'fair' : 'weak';
-        return `${dbm} dBm (${q})`;
     }
     // where the router's bridge has found the device: its own port, and the switch or access point plugged into it when that has said who it is
     function portText(at) {
@@ -121,9 +110,6 @@ window.DevicePage = (function () {
             if (d.wifi) rows.push(row('Access point', 'This router'));
             else if (ap) rows.push(row('Access point', escapeHtml(ap.device_name) + staleTag(ap)));
             rows.push(row('Wi-Fi network', escapeHtml(d.ssid || '–') + (d.band ? ' · ' + escapeHtml(d.band) : '')));
-            const w = d.wifi || (ap && ap.client); // the router's own radio, else what the access point reads
-            if (w) rows.push(...wifiRows(w));
-            else if (d.status === 'online') rows.push(row('Signal', '<span class="form-hint">not known: add its access point under Network devices to see it</span>'));
         } else if (d.connection === 'wired') {
             rows.push(row('Connected by', 'Cable'));
             // a watched switch says exactly where; without one, all the router knows is which of its own ports leads there
@@ -140,17 +126,6 @@ window.DevicePage = (function () {
 
     const staleTag = (e) => e.stale ? ' <span class="tag tag-warn" title="That device is not answering now: this is where it last saw this one">last known</span>' : '';
     const speedText = (m) => m >= 1000 ? `${m / 1000} Gbit/s` : `${m} Mbit/s`;
-
-    // A Wi-Fi link as the access point reads it: tx is what it sends to the device (the download), rx what it receives from it
-    function wifiRows(w) {
-        const out = [];
-        if (w.signal_dbm != null) out.push(row('Signal', signalText(w.signal_dbm)));
-        if (w.channel) out.push(row('Channel', String(w.channel)));
-        const rate = [w.tx_mbps ? '↓ ' + Math.round(w.tx_mbps) : '', w.rx_mbps ? '↑ ' + Math.round(w.rx_mbps) : ''].filter(Boolean).join(' · ');
-        if (rate) out.push(row('Link speed', rate + ' Mbit/s'));
-        if (w.connected_seconds) out.push(row('Connected for', durationText(w.connected_seconds)));
-        return out;
-    }
 
     function switchRows(e) {
         let port = escapeHtml(e.port) + (e.alias ? ` <span class="form-hint">${escapeHtml(e.alias)}</span>` : '');

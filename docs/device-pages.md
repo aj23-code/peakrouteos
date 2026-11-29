@@ -71,7 +71,7 @@ Opened from the Clients list (the name is a link; `#device/<mac>` so it can be b
   (`leases.js`, `client-link`); the Clients menu entry stays lit; an access point has no such page. `web/static/scripts/device.js`,
   `view-device` in `dashboard.html`, routing in `app.js` (`deviceFromAddress`). Sections: *Device* (names, hardware address and its maker,
   address with the *Static* and *Seen on* notes, network, reservation, lease), *Connection* (online or last seen; Wi-Fi network, band,
-  signal with a word for it, channel, link speed and time connected from the router's own radios; "the switch port is not known yet" for a
+  since 2026-11-29 with the access point and nothing more, see section 3d; "the switch port is not known yet" for a
   cable), *Usage* (received and sent over 1 h, 24 h or 30 d, busiest download and upload, bars you can hover), *When it was here* (a strip
   of online and offline stretches and the last changes), *Connections now* (the device's open connections, from the connection table).
 - **History** (`internal/devhistory`, `device_history.db` in the configuration folder, SQLite): `UsageTracker` now keeps what each device
@@ -147,13 +147,13 @@ Opened from the Clients list (the name is a link; `#device/<mac>` so it can be b
   *Trust the access point's certificate again*. Changing the address or port forgets it too. The token is never sent back to a page.
 - **What it gives:** cable ports and Wi-Fi links (state, speed), each radio as a port (band, channel, how many devices), and every connected
   Wi-Fi device with its network, band and signal. `Locate` prefers the access point that has a device associated over any switch port, so a
-  Wi-Fi device's page says *Access point: AP hall, Wi-Fi Home · 5 GHz, signal*; a device on a cable behind the access point is not seen by it
+  Wi-Fi device's page says *Access point: AP hall, Wi-Fi network: Home · 5 GHz*; a device on a cable behind the access point is not seen by it
   (no forwarding table there yet).
 - **Wi-Fi behind a watched access point.** A device on an access point reaches the router by cable, so the router alone called it wired. The
   access points' stations now count as Wi-Fi devices (`netdevices.Service.WifiClients` into `presence.Tracker.Remote`): the Clients list, the
   device page and the presence history say *Wi-Fi*, the network and band, and the device is online while it is associated. Only a fresh
   reading counts (the access point answered, within three rounds), so a change shows within about a minute. A device that roamed is placed on
-  the access point it joined last. The device page's *Connection* card shows the access point, network, signal, link speed and time connected;
+  the access point it joined last. The device page's *Connection* card is kept short for Wi-Fi: the access point, the network and the band;
   a wired device shows the watched switch and port, or else only the router's own port.
 - **Not done:** uptime and the access point's name in the record (its status has neither), lldpd on the access point, an SNMP agent there.
 

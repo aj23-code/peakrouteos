@@ -87,16 +87,13 @@ type Port struct {
 
 // Client is a device a watched device can see, and where: on which port (a switch) or radio (an access point).
 type Client struct {
-	MAC    string `json:"mac"`
-	Port   string `json:"port"` // the port's name, or the radio's
-	VLAN   int    `json:"vlan,omitempty"`
-	SSID   string `json:"ssid,omitempty"`
-	Band   string `json:"band,omitempty"`
-	Signal *int   `json:"signal_dbm,omitempty"`
-	// An access point's reading of the link: what it receives from the device and sends to it, and how long it has been associated.
-	RxMbps           float64 `json:"rx_mbps,omitempty"`
-	TxMbps           float64 `json:"tx_mbps,omitempty"`
-	ConnectedSeconds int64   `json:"connected_seconds,omitempty"`
+	MAC              string `json:"mac"`
+	Port             string `json:"port"` // the port's name, or the radio's
+	VLAN             int    `json:"vlan,omitempty"`
+	SSID             string `json:"ssid,omitempty"`
+	Band             string `json:"band,omitempty"`
+	Signal           *int   `json:"signal_dbm,omitempty"`
+	ConnectedSeconds int64  `json:"connected_seconds,omitempty"` // an access point: how long it has been associated
 }
 
 // Record is what one poll found.
