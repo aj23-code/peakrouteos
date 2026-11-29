@@ -187,7 +187,7 @@ chroot "${ROOTFS_DIR}" env DEBIAN_FRONTEND=noninteractive apt-get autoremove --p
 echo "      kernels in the image: $(ls "${ROOTFS_DIR}"/boot/vmlinuz-* | sed 's|.*/vmlinuz-||' | tr '\n' ' ')"
 
 chroot "${ROOTFS_DIR}" passwd -l root
-chroot "${ROOTFS_DIR}" systemctl enable peakroute.service peakroute-wifi.service peakroute-trialwatch.service nftables.service networking.service systemd-timesyncd.service
+chroot "${ROOTFS_DIR}" systemctl enable peakroute.service peakroute-accounts.service peakroute-wifi.service peakroute-trialwatch.service nftables.service networking.service systemd-timesyncd.service
 chroot "${ROOTFS_DIR}" systemctl disable wpa_supplicant.service 2>/dev/null || true
 chroot "${ROOTFS_DIR}" systemctl mask systemd-firstboot.service
 # what a root file system from an earlier version of this script lacks (xz: the initramfs is compressed with it)
@@ -221,6 +221,10 @@ if [ -n "${DEV_SSH_KEY}" ]; then
         > "${ROOTFS_DIR}/etc/systemd/system/nftables.service.d/peakroute-dev-ssh.conf"
     echo "PEAKROUTE_DEV_SSH=1" >> "${ROOTFS_DIR}/usr/lib/peakroute/release"
 fi
+# the image's own accounts, kept outside /etc: a device's /etc hides a later image's passwd and group, so at every start what is new is
+# added to the device's files (peakroute-accounts.service). Taken here, after the last package that could make one.
+install -D -m 644 "${ROOTFS_DIR}/etc/passwd" "${ROOTFS_DIR}/usr/lib/peakroute/accounts/passwd"
+install -D -m 644 "${ROOTFS_DIR}/etc/group" "${ROOTFS_DIR}/usr/lib/peakroute/accounts/group"
 # the build machine's name servers were only for the download
 : > "${ROOTFS_DIR}/etc/resolv.conf"
 : > "${ROOTFS_DIR}/etc/machine-id"

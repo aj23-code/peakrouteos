@@ -23,6 +23,7 @@ import (
 	"syscall"
 	"time"
 
+	"peakroute/internal/accounts"
 	"peakroute/internal/auth"
 	"peakroute/internal/backup"
 	"peakroute/internal/bootstrap"
@@ -54,12 +55,17 @@ type Options struct {
 	APOnly bool
 }
 
-// ParseFlags reads the command line: -dev and -port.
+// ParseFlags reads the command line: -dev and -port. With -merge-accounts the program does that one job, for the unit that runs it early
+// in the start (peakroute-accounts.service), and ends here.
 func ParseFlags() Options {
 	var o Options
 	flag.BoolVar(&o.Dev, "dev", false, "Run in local development mode")
 	flag.StringVar(&o.Port, "port", "", "Port to listen on (defaults: 8443 for dev, 443/8443 for prod)")
+	merge := flag.Bool("merge-accounts", false, "Add the system accounts the image has and this device lacks, then exit")
 	flag.Parse()
+	if *merge {
+		mergeAccounts()
+	}
 
 	mime.AddExtensionType(".css", "text/css")
 	mime.AddExtensionType(".js", "application/javascript")
@@ -771,4 +777,15 @@ func (c *Core) syslogConfig() syslogfwd.Config {
 		out.Servers = append(out.Servers, syslogfwd.Server{Host: srv.Host, Port: srv.Port, Protocol: srv.Protocol})
 	}
 	return out
+}
+
+func mergeAccounts() {
+	added, err := accounts.Merge(accounts.ImageDir, accounts.EtcDir)
+	if len(added.Users)+len(added.Groups) > 0 {
+		log.Printf("[+] Added the image's system accounts: users %v, groups %v", added.Users, added.Groups)
+	}
+	if err != nil {
+		log.Fatalf("[-] Adding system accounts: %v", err)
+	}
+	os.Exit(0)
 }

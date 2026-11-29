@@ -49,6 +49,13 @@ force a changed `/etc` file onto existing devices, the bundle carries a list of 
 place for it, `reset`, unused so far.) **The daemon's own binary must not be in `/usr/local`**: it is `/usr/lib/peakroute/peakroute`,
 so that a copy left in the upper layer can never shadow the one in the slot.
 
+**Accounts** are the one case where that would break an update: once the router has made an account, `passwd`, `group`, `shadow` and
+`gshadow` are in the upper layer, so a system user that a later image's package needs would be missing. Each image therefore keeps a copy
+of its `passwd` and `group` in `/usr/lib/peakroute/accounts`, and early at every start `peakroute-accounts.service`
+(`peakroute -merge-accounts`, `internal/accounts`) adds the system users and groups the device lacks by name, with locked passwords, and
+the group memberships that go with them. It never changes or removes what the device has; where the image's id is taken, the new account
+gets another one. An account both have keeps the device's id, even if the new image numbers it differently.
+
 If the data partition cannot be mounted the initramfs lays tmpfs layers instead, so the device still starts (with the setup network and no
 saved state), and the daemon shows a warning on the Updates and Overview pages.
 

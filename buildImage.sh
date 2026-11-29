@@ -270,7 +270,7 @@ chroot "${ROOTFS_DIR}" passwd -l root
 # Services: the daemon, the Wi-Fi access points (it only runs while the daemon has written a configuration for it), growing the data
 # partition (once), going back from a version on trial that is not kept, the firewall and the network. Nothing starts a setup on the
 # console.
-chroot "${ROOTFS_DIR}" systemctl enable peakroute.service peakroute-wifi.service peakroute-growdata.service peakroute-trialwatch.service \
+chroot "${ROOTFS_DIR}" systemctl enable peakroute.service peakroute-accounts.service peakroute-wifi.service peakroute-growdata.service peakroute-trialwatch.service \
     nftables.service networking.service systemd-timesyncd.service
 # ifupdown starts wpa_supplicant for a Wi-Fi client itself (wpa-conf), so the service that serves other programs is not needed, and
 # the first-boot questions of systemd would ask for a language and a password on the console
@@ -283,6 +283,11 @@ chroot "${ROOTFS_DIR}" systemctl disable lldpd.service 2>/dev/null || true
 rm -f "${ROOTFS_DIR}/etc/lldpd.d/peakroute.conf"
 rm -f "${ROOTFS_DIR}/etc/avahi/avahi-daemon.conf"
 chroot "${ROOTFS_DIR}" systemctl mask systemd-firstboot.service
+
+# the image's own accounts, kept outside /etc: a device's /etc hides a later image's passwd and group, so at every start what is new is
+# added to the device's files (peakroute-accounts.service). Taken here, after the last package that could make one.
+install -D -m 644 "${ROOTFS_DIR}/etc/passwd" "${ROOTFS_DIR}/usr/lib/peakroute/accounts/passwd"
+install -D -m 644 "${ROOTFS_DIR}/etc/group" "${ROOTFS_DIR}/usr/lib/peakroute/accounts/group"
 
 # Every device gets an identity of its own at its first start
 : > "${ROOTFS_DIR}/etc/machine-id"

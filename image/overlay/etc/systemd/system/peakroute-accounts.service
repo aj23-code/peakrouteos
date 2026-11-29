@@ -1,0 +1,18 @@
+[Unit]
+Description=PeakRoute OS: add the system accounts a newer image brought
+# /etc is laid over from the data partition (docs/updates.md), already mounted by the initramfs. This runs before anything that could
+# need one of the accounts.
+DefaultDependencies=no
+After=systemd-remount-fs.service
+Before=systemd-sysusers.service systemd-tmpfiles-setup.service sysinit.target shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/peakroute/peakroute -merge-accounts
+RemainAfterExit=yes
+# the start waits for this: it must never wait for long
+TimeoutStartSec=30
+
+[Install]
+WantedBy=sysinit.target

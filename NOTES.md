@@ -1717,3 +1717,12 @@ every future page works on every screen automatically.
 - API reference
 - Troubleshooting (lockout recovery, logs, reverting by hand)
 - Architecture and contributor guide (this file is the seed)
+
+- **System accounts on updated devices (2026-11-29; docs/updates.md, section 2).** The general fix for the `_lldpd` problem, replacing the
+  `useradd` in `lldpCommand`: both build scripts copy the finished image's `passwd` and `group` to `/usr/lib/peakroute/accounts`, and
+  `peakroute-accounts.service` (before `sysinit.target`) runs `peakroute -merge-accounts` (`internal/accounts`; the flag is handled in
+  `daemon.ParseFlags`, so router and AP both have it). Adds only, system ids only (0-999, 65534), by name; a taken id is replaced from 999
+  down; `passwd` is replaced last so that an interrupted start is finished by the next. Tested on files in a temporary folder; **not yet on
+  a booted image.** Not covered: a new image numbering an existing account differently (files in the slot owned by it would show the
+  other id).
+
