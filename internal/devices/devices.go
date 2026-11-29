@@ -51,6 +51,9 @@ type Where struct {
 	Bridge    string          `json:"bridge,omitempty"`
 	VLAN      int             `json:"vlan,omitempty"`
 	Neighbour *lldp.Neighbour `json:"neighbour,omitempty"`
+	// Direct: the device appears to be plugged straight into this port (see RouterPort); SpeedMbps is then the link's speed.
+	Direct    bool `json:"direct,omitempty"`
+	SpeedMbps int  `json:"speed_mbps,omitempty"`
 }
 
 func (s *Service) now() time.Time {

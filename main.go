@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/tls"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"net/netip"
@@ -558,23 +559,16 @@ func main() {
 	mux.HandleFunc("/api/v1/lldp", requireAuth(routerOnly(netAPI.HandleLLDP)))
 	deviceSvc := &devices.Service{
 		Where: func(ctx context.Context, mac string) *devices.Where {
-			att, ok := bridgeTable(ctx)[strings.ToLower(mac)]
-			if !ok {
-				return nil
-			}
-			w := &devices.Where{Port: att.Port, Bridge: att.Bridge, VLAN: att.VLAN}
+			var ns []lldp.Neighbour
 			if cfgMgr.NetworkConfig().LLDP {
-				if ns, err := neighbours(ctx); err == nil {
-					for _, n := range ns {
-						if n.LocalPort == att.Port {
-							n := n
-							w.Neighbour = &n
-							break
-						}
-					}
-				}
+				ns, _ = neighbours(ctx)
 			}
-			return w
+			return devices.RouterPort(mac, bridgeTable(ctx), ns, func(port string) int {
+				_, speed, _, _ := network.EnrichInterfaceDetails(port)
+				mbps := 0
+				fmt.Sscanf(speed, "%d", &mbps) // "1000 Mbps"; "N/A" leaves it unknown
+				return mbps
+			})
 		},
 		List: func(ctx context.Context) []network.ClientLease {
 			leases := clientList(ctx)

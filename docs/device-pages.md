@@ -155,6 +155,10 @@ Opened from the Clients list (the name is a link; `#device/<mac>` so it can be b
   reading counts (the access point answered, within three rounds), so a change shows within about a minute. A device that roamed is placed on
   the access point it joined last. The device page's *Connection* card is kept short for Wi-Fi: the access point, the network and the band;
   a wired device shows the watched switch and port, or else only the router's own port.
+- **Link speed on the router's own ports** (`devices.RouterPort`): a wired device with no watched switch shows the router port it is behind
+  and, when it appears to be plugged straight into it, the link's speed. *Straight in* means no other hardware address has been learned on
+  the port (VLANs of it included) and nothing that forwards (a switch, router or access point, by LLDP) announces itself there. Otherwise
+  the speed would be the switch's link, so none is shown. An unmanaged switch with only one device talking behind it cannot be told apart.
 - **Not done:** uptime and the access point's name in the record (its status has neither), lldpd on the access point, an SNMP agent there.
 
 ## 3e. DNS and firewall sections as built

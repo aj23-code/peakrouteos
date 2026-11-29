@@ -55,6 +55,7 @@ window.DevicePage = (function () {
         if (!at) return '<span class="form-hint">the switch port is not known yet</span>';
         let t = `<code>${escapeHtml(at.port)}</code>` + (at.vlan > 1 ? ` <span class="form-hint">VLAN ${at.vlan}</span>` : '');
         const n = at.neighbour;
+        if (at.direct) return t;
         if (n) {
             const who = n.name || n.chassis_id || 'a switch';
             t += `<br><span class="form-hint">behind ${escapeHtml(who)}${n.port_id ? ', its port ' + escapeHtml(n.port_id) : ''}${n.port_desc ? ' (' + escapeHtml(n.port_desc) + ')' : ''}</span>`;
@@ -114,7 +115,12 @@ window.DevicePage = (function () {
             rows.push(row('Connected by', 'Cable'));
             // a watched switch says exactly where; without one, all the router knows is which of its own ports leads there
             if (sw) rows.push(...switchRows(sw));
-            else rows.push(row('Router port', portText(d.attached)));
+            else {
+                rows.push(row('Router port', portText(d.attached)));
+                // plugged straight in: the router's own port is the device's link
+                const at = d.attached;
+                if (at && at.speed_mbps) rows.push(row('Port link', `Up · ${speedText(at.speed_mbps)}`));
+            }
         } else {
             rows.push(row('Connected by', 'Not known'));
             if (sw) rows.push(...switchRows(sw));

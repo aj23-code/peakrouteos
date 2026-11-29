@@ -1695,6 +1695,8 @@ every future page works on every screen automatically.
 
 - **Devices behind a watched AP showed as cable (2026-11-29, reported from the router; docs/device-pages.md, section 3d).** `presence.Tracker.Remote` (merged under the router's own radios in `wifi`) is fed by `netdevices.Service.WifiClients` (AP kind, enabled, reachable, polled within 3 rounds); main.go builds the watched service before the tracker. `netdevices.Client` gained `connected_seconds`; `Locate` breaks a tie between two APs by the newer association. `device.js`: one block per connection type; for Wi-Fi only the access point, network and band (decided with the maintainer: no port, signal or link speed rows). `devices.hostname` treats the lease list's "Unknown Device" as no name. Needs no new AP release.
 
+- **Link speed for a device plugged into the router (2026-11-29).** `devices.RouterPort` (moved out of main.go's `Where` closure) sets `Where.Direct` and `SpeedMbps` (sysfs `speed` through `network.EnrichInterfaceDetails`) only when the bridge has no other address on the physical port and no forwarding LLDP neighbour is there; `device.js` adds the *Port link* row and drops the "behind"/"switch beyond" hint then. Heuristic: a silent unmanaged switch with one device looks direct, and the bridge forgets quiet addresses after 5 minutes.
+
 ## 12. Open questions for the maintainer
 
 - 9e first slice: DHCP only (a dnsmasq restart cannot lock anyone out) or LAN address plus DHCP.
