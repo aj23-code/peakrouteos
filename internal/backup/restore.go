@@ -18,6 +18,7 @@ import (
 	"peakroute/internal/cert"
 	"peakroute/internal/clientnames"
 	"peakroute/internal/config"
+	"peakroute/internal/filtering"
 	"peakroute/internal/fsutil"
 	"peakroute/internal/netdevices"
 )
@@ -45,6 +46,15 @@ type Env struct {
 	}
 	// Watched takes the switches and access points of a backup in place of the ones watched now (nil: this device watches none).
 	Watched interface {
+		Replace(body []byte) error
+	}
+	// Monitor takes an access point's monitoring token (nil: there is nowhere to put it).
+	Monitor interface {
+		Replace(body []byte) error
+	}
+	// Filtering reads and replaces AdGuard Home's own settings (nil: this device has no AdGuard Home).
+	Filtering interface {
+		Read() ([]byte, bool, error)
 		Replace(body []byte) error
 	}
 	Hostname func() string
@@ -95,8 +105,12 @@ func (s *Service) source(history bool) Source {
 	if host == "" && s.Hostname != nil {
 		host = s.Hostname()
 	}
-	return Source{ConfigDir: s.ConfigDir, CertDir: s.CertDir, History: history, Hostname: host, Software: s.Software, Now: s.now(),
+	src := Source{ConfigDir: s.ConfigDir, CertDir: s.CertDir, History: history, Hostname: host, Software: s.Software, Now: s.now(),
 		Ports: PortsInfo{Wan: cfg.WanInterface, Lan: append([]string{}, cfg.LanInterfaces...), Radios: radios}}
+	if s.Filtering != nil {
+		src.Filtering = s.Filtering.Read
+	}
+	return src
 }
 
 // Create makes a backup file: the sections wanted, sealed with the passphrase.
@@ -132,6 +146,10 @@ type SettingsReport struct {
 	DraftWaits   bool            `json:"draft_waits"`   // there are changes in the draft that restoring the settings replaces
 	Nicknames    int             `json:"nicknames"`     // device nicknames in the backup (restored at once: they are only labels)
 	Watched      int             `json:"watched"`       // watched switches and access points in the backup (restored at once too)
+	Monitoring   bool            `json:"monitoring"`    // it holds an access point's monitoring token (restored at once too)
+	Filtering    bool            `json:"filtering"`     // it holds AdGuard Home's settings (restored at once too)
+	// FilteringProblem says why AdGuard Home's settings in it will be left out; the rest of the settings can be restored all the same.
+	FilteringProblem string `json:"filtering_problem,omitempty"`
 }
 
 // AdminAccount is an account in a backup.
@@ -464,8 +482,30 @@ func (s *Service) settingsReport(b *Bundle, keepPorts bool, choice *PortChoice) 
 	} else {
 		r.Watched = n
 	}
+	if err := checkAtOnce(b); err != nil {
+		r.Problems = append(r.Problems, err.Error())
+	}
+	hash, _ := netdevices.ParseMonitorFile(b.Files[FileMonitor])
+	r.Monitoring = hash != ""
+	if body, ok := b.Files[FileFiltering]; ok {
+		if err := filtering.CheckSettings(body); err != nil {
+			r.FilteringProblem = err.Error()
+		} else {
+			r.Filtering = true
+		}
+	}
 	r.Valid = len(r.Problems) == 0
 	return r
+}
+
+// checkAtOnce checks the monitoring token of a backup, when it has one.
+func checkAtOnce(b *Bundle) error {
+	if body, ok := b.Files[FileMonitor]; ok {
+		if _, err := netdevices.ParseMonitorFile(body); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // parseWatched checks the watched devices of a backup and counts them (none, if it has no file).
@@ -736,6 +776,9 @@ func (s *Service) apply(b *Bundle, o Options, keepCopy bool) (*Result, error) {
 		if _, err := parseWatched(b); err != nil {
 			return nil, fmt.Errorf("the settings cannot be restored: %v", err)
 		}
+		if err := checkAtOnce(b); err != nil {
+			return nil, fmt.Errorf("the settings cannot be restored: %v", err)
+		}
 	}
 	var restoredAuth config.AuthConfig
 	if o.Admins {
@@ -804,6 +847,16 @@ func (s *Service) apply(b *Bundle, o Options, keepCopy bool) (*Result, error) {
 		if body, has := b.Files[FileWatched]; has && s.Watched != nil {
 			if err := s.Watched.Replace(body); err != nil {
 				res.Done = append(res.Done, "watched devices failed: "+err.Error())
+			}
+		}
+		if body, has := b.Files[FileMonitor]; has && s.Monitor != nil {
+			if err := s.Monitor.Replace(body); err != nil {
+				res.Done = append(res.Done, "monitoring token failed: "+err.Error())
+			}
+		}
+		if body, has := b.Files[FileFiltering]; has && s.Filtering != nil {
+			if err := s.Filtering.Replace(body); err != nil {
+				res.Done = append(res.Done, "AdGuard Home settings failed: "+err.Error())
 			}
 		}
 	}

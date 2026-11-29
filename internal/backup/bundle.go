@@ -42,10 +42,14 @@ const (
 	// FileWatched holds the switches and access points the router watches (network_devices.json), with their SNMP secrets and tokens:
 	// settings too, restored at once like the nicknames. A router that never watched anything has no such file.
 	FileWatched = "settings/network_devices.json"
-	FileAuth    = "admins/auth.json"
-	FileSys     = "admins/sys.json"
-	certPrefix  = "certificates/"
-	histPrefix  = "history/"
+	// FileMonitor is an access point's monitoring token (its hash: monitor_token.json), and FileFiltering AdGuard Home's own settings
+	// (its lists, rules and what was changed in its interface). Both are restored at once with the settings.
+	FileMonitor   = "settings/monitor_token.json"
+	FileFiltering = "settings/adguardhome.yaml"
+	FileAuth      = "admins/auth.json"
+	FileSys       = "admins/sys.json"
+	certPrefix    = "certificates/"
+	histPrefix    = "history/"
 )
 
 // CertFiles are the files of the certificates section, by name in the certificate directory.
@@ -53,9 +57,10 @@ var CertFiles = []string{"ca.crt", "ca.key", "tls.crt", "tls.key", "custom", "ex
 
 // HistoryFiles are the databases of the history section, by name in the configuration directory.
 //
-// client_usage.json (how much each device has used the internet) and client_presence.json (when each was last seen) are history too, but
-// plain files: they are copied as they are, the databases are copied with VACUUM INTO.
-var HistoryFiles = []string{"traffic_history.db", "wan_health.db", "firewall_log.db", "client_usage.json", "client_presence.json"}
+// client_usage.json (how much each device has used the internet), client_presence.json (when each was last seen) and failover_events.json
+// (the log of changes between two internet connections) are history too, but plain files: they are copied as they are, the databases are
+// copied with VACUUM INTO.
+var HistoryFiles = []string{"traffic_history.db", "wan_health.db", "firewall_log.db", "device_history.db", "client_usage.json", "client_presence.json", "failover_events.json"}
 
 const (
 	maxUnpacked = 1 << 30 // what a backup may unpack to
@@ -106,7 +111,7 @@ type Bundle struct {
 
 func allowedPath(p string) bool {
 	switch p {
-	case FileNetwork, FileNames, FileWatched, FileAuth, FileSys:
+	case FileNetwork, FileNames, FileWatched, FileMonitor, FileFiltering, FileAuth, FileSys:
 		return true
 	}
 	if rest, ok := strings.CutPrefix(p, certPrefix); ok {
@@ -293,6 +298,8 @@ type Source struct {
 	Software  string
 	Ports     PortsInfo
 	Now       time.Time
+	// Filtering reads AdGuard Home's settings, which are not in ConfigDir; false: there are none (nil: this device has no AdGuard Home).
+	Filtering func() ([]byte, bool, error)
 }
 
 func readIfThere(p string) ([]byte, bool, error) {
@@ -326,13 +333,22 @@ func snapshotDB(p string) ([]byte, error) {
 func Collect(src Source) (*Bundle, error) {
 	b := &Bundle{Files: map[string][]byte{}}
 	b.Manifest = Manifest{Created: src.Now.Unix(), Hostname: src.Hostname, Software: src.Software, Ports: src.Ports}
-	for p, file := range map[string]string{FileNetwork: "network.json", FileNames: "client_names.json", FileWatched: "network_devices.json", FileAuth: "auth.json", FileSys: "sys.json"} {
+	for p, file := range map[string]string{FileNetwork: "network.json", FileNames: "client_names.json", FileWatched: "network_devices.json", FileMonitor: "monitor_token.json", FileAuth: "auth.json", FileSys: "sys.json"} {
 		body, ok, err := readIfThere(filepath.Join(src.ConfigDir, file))
 		if err != nil {
 			return nil, fmt.Errorf("reading %s: %w", file, err)
 		}
 		if ok {
 			b.Files[p] = body
+		}
+	}
+	if src.Filtering != nil {
+		body, ok, err := src.Filtering()
+		if err != nil {
+			return nil, fmt.Errorf("reading AdGuard Home's settings: %w", err)
+		}
+		if ok {
+			b.Files[FileFiltering] = body
 		}
 	}
 	for _, f := range CertFiles {

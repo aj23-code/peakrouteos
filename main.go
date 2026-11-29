@@ -324,6 +324,9 @@ func main() {
 		mux.HandleFunc("/api/v1/network-devices/{id}", requireAuth(routerOnly(watched.HandleItem)))
 		mux.HandleFunc("/api/v1/network-devices/{id}/poll", requireAuth(routerOnly(watched.HandlePoll)))
 	}
+	if !c.Dev { // AdGuard Home's own settings are in backups (a laptop has none of ours)
+		c.Backup.Filtering = &filtering.Settings{Run: runner}
+	}
 	// Who is here: Wi-Fi devices from the access points' station lists, the others asked with ARP, all remembered
 	presenceTracker := &presence.Tracker{
 		Path: filepath.Join(configDir, "client_presence.json"),

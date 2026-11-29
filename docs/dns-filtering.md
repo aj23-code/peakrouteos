@@ -12,7 +12,7 @@ query log and statistics. It runs on the router itself. Routers only: an access 
 - **DNS page, Ad and tracker blocking** (a card at the top, shown once the image has AdGuard Home or a network uses it): whether
   AdGuard Home is running, and *Open AdGuard Home*, which opens its own interface (lists, rules, allow-lists, query log) in a new tab on port
   3000. That interface has no accounts of its own: the router's sign-in stands in front of it, and a read-only account can look but not change
-  anything. Changes made there apply at once and are not part of the draft; AdGuard Home keeps them in its own file.
+  anything. Changes made there apply at once and are not part of the draft; AdGuard Home keeps them in its own file, which backups include (docs/backup.md).
 - The option is also in the API of Local Networks (`filter` on a network), which the pages do not use.
 
 ## Names in AdGuard Home

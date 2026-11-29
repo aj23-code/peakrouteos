@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"os"
 	"strings"
@@ -47,6 +48,34 @@ func OpenMonitor(path string) (*Monitor, error) {
 func hashOf(token string) string {
 	h := sha256.Sum256([]byte(token))
 	return hex.EncodeToString(h[:])
+}
+
+// ParseMonitorFile reads the token's file as a backup holds it: the hash, "" when no token is issued.
+func ParseMonitorFile(body []byte) (string, error) {
+	var f struct {
+		Hash string `json:"hash"`
+	}
+	if err := json.Unmarshal(body, &f); err != nil || f.Hash != "" && !fingerprintPattern.MatchString(f.Hash) {
+		return "", errors.New("the monitoring token cannot be read")
+	}
+	return f.Hash, nil
+}
+
+// Replace puts the token of a backup in place of the one issued now (none, if the backup's was revoked).
+func (m *Monitor) Replace(body []byte) error {
+	hash, err := ParseMonitorFile(body)
+	if err != nil {
+		return err
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	old := m.hash
+	m.hash = hash
+	if err := m.save(); err != nil {
+		m.hash = old
+		return err
+	}
+	return nil
 }
 
 // Enabled says whether a token is issued.

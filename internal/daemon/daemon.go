@@ -506,6 +506,7 @@ func Start(o Options) *Core {
 		mux.HandleFunc("/api/v1/ap/status", requireAuth(netAPI.HandleAPStatus))
 	} else {
 		mux.HandleFunc("/api/v1/ap/status", monitor.Allow(requireAuth, netAPI.HandleAPStatus))
+		c.Backup.Monitor = monitor // the token is in an access point's backups
 		mux.HandleFunc("/api/v1/ap/monitoring", requireAuth(func(w http.ResponseWriter, r *http.Request) {
 			if !cfgMgr.NetworkConfig().IsAP() {
 				http.Error(w, "This device is not an access point.", http.StatusConflict)
