@@ -117,8 +117,8 @@ Opened from the Clients list (the name is a link; `#device/<mac>` so it can be b
 ## 3c. Phase 3a as built (watched devices, SNMP)
 
 - **Watched devices** are kept in `network_devices.json` (mode 0600, up to 32; ids `nd1`, `nd2`… never reused). They are **not** part of the
-  configuration draft: adding, changing or removing one takes effect at once, and a poll starts. They are **not in backups yet** (the
-  backup bundle holds the four config files): after a restore the switches are added again. The secrets (community, v3 passwords) are
+  configuration draft: adding, changing or removing one takes effect at once, and a poll starts. They are in backups with the
+  settings (since 2026-11-29, docs/backup.md) and come back at once when restored. The secrets (community, v3 passwords) are
   never sent back to the page; a request that leaves a secret out keeps the stored one.
 - **Reading** (`internal/netdevices`): `Service.Run` polls every enabled device each minute, one after the other, through the `Driver` of its
   kind (`snmp` now; `peakroute-ap` in phase 3b). `SNMPDriver` (gosnmp, v2c or v3, GET and walks only) reads the system group, `IF-MIB`

@@ -19,6 +19,7 @@ import (
 	"peakroute/internal/clientnames"
 	"peakroute/internal/config"
 	"peakroute/internal/fsutil"
+	"peakroute/internal/netdevices"
 )
 
 // Restoring (docs/backup.md): a backup is opened and shown before anything changes; what is chosen is then applied in an order that
@@ -41,6 +42,10 @@ type Env struct {
 	// Names holds the nicknames of the devices (nil: there are none to restore to).
 	Names interface {
 		Replace(map[string]string) error
+	}
+	// Watched takes the switches and access points of a backup in place of the ones watched now (nil: this device watches none).
+	Watched interface {
+		Replace(body []byte) error
 	}
 	Hostname func() string
 	Software string
@@ -126,6 +131,7 @@ type SettingsReport struct {
 	KeepPorts    bool            `json:"keep_ports"`    // this report is for keeping this router's own port assignments
 	DraftWaits   bool            `json:"draft_waits"`   // there are changes in the draft that restoring the settings replaces
 	Nicknames    int             `json:"nicknames"`     // device nicknames in the backup (restored at once: they are only labels)
+	Watched      int             `json:"watched"`       // watched switches and access points in the backup (restored at once too)
 }
 
 // AdminAccount is an account in a backup.
@@ -453,8 +459,23 @@ func (s *Service) settingsReport(b *Bundle, keepPorts bool, choice *PortChoice) 
 	} else {
 		r.Nicknames = len(names)
 	}
+	if n, err := parseWatched(b); err != nil {
+		r.Problems = append(r.Problems, err.Error())
+	} else {
+		r.Watched = n
+	}
 	r.Valid = len(r.Problems) == 0
 	return r
+}
+
+// parseWatched checks the watched devices of a backup and counts them (none, if it has no file).
+func parseWatched(b *Bundle) (int, error) {
+	body, ok := b.Files[FileWatched]
+	if !ok {
+		return 0, nil
+	}
+	list, _, err := netdevices.ParseFile(body)
+	return len(list), err
 }
 
 // parseNames reads the nicknames of a backup (none, if it has no file: a backup from a version without them).
@@ -711,6 +732,11 @@ func (s *Service) apply(b *Bundle, o Options, keepCopy bool) (*Result, error) {
 	if o.Settings && nerr != nil {
 		return nil, fmt.Errorf("the settings cannot be restored: %v", nerr)
 	}
+	if o.Settings {
+		if _, err := parseWatched(b); err != nil {
+			return nil, fmt.Errorf("the settings cannot be restored: %v", err)
+		}
+	}
 	var restoredAuth config.AuthConfig
 	if o.Admins {
 		a, problems := parseAuth(b)
@@ -772,6 +798,12 @@ func (s *Service) apply(b *Bundle, o Options, keepCopy bool) (*Result, error) {
 		if _, has := b.Files[FileNames]; has && s.Names != nil {
 			if err := s.Names.Replace(names); err != nil {
 				res.Done = append(res.Done, "nicknames failed: "+err.Error())
+			}
+		}
+		// so do the watched devices: watching one changes nothing on the router
+		if body, has := b.Files[FileWatched]; has && s.Watched != nil {
+			if err := s.Watched.Replace(body); err != nil {
+				res.Done = append(res.Done, "watched devices failed: "+err.Error())
 			}
 		}
 	}

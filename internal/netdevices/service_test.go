@@ -362,3 +362,54 @@ func TestOnlyFreshAccessPointReadingsSayWhoIsOnWifiAndARoamedDeviceIsWhereItJoin
 		t.Errorf("not answering: %+v", got)
 	}
 }
+
+func TestTheDevicesOfABackupReplaceTheOnesWatchedAndAreCheckedFirst(t *testing.T) {
+	s, f := rig(t)
+	path := filepath.Join(t.TempDir(), "from.json")
+	from, _ := OpenStore(path)
+	from.Add(snmpDev("Core", "192.168.1.2"))
+	from.Add(snmpDev("Edge", "192.168.1.3"))
+	body := []byte(readFile(t, path))
+
+	old, _ := s.Store.Add(snmpDev("Old one", "192.168.1.9"))
+	f.recs[old.ID] = Record{Name: "old"}
+	s.Poll(context.Background(), old)
+	if err := s.Replace(body); err != nil {
+		t.Fatal(err)
+	}
+	list := s.Store.List()
+	if len(list) != 2 || list[0].Name != "Core" || list[0].SNMP.Community != "public" {
+		t.Fatalf("%+v", list)
+	}
+	// nd1 is now another device: nothing read from the old one stays with it
+	if s.StatusOf(old.ID).Record != nil {
+		t.Error("what was read of the device that is gone stayed")
+	}
+	// a reading of the old one that finishes late is dropped
+	s.Poll(context.Background(), old)
+	if s.StatusOf(old.ID).Record != nil {
+		t.Error("a late reading of the old device was kept")
+	}
+	if d, _ := s.Store.Add(snmpDev("New", "192.168.1.4")); d.ID != "nd3" {
+		t.Errorf("an id was used again: %s", d.ID)
+	}
+	// what is wrong changes nothing
+	for name, bad := range map[string]string{
+		"not json":    "{",
+		"bad id":      `{"devices":[{"id":"../x","name":"a","address":"10.0.0.1","kind":"snmp","snmp":{"version":"2c","community":"c"}}]}`,
+		"same id":     `{"devices":[{"id":"nd1","name":"a","address":"10.0.0.1","kind":"snmp","snmp":{"version":"2c","community":"c"}},{"id":"nd1","name":"b","address":"10.0.0.2","kind":"snmp","snmp":{"version":"2c","community":"c"}}]}`,
+		"same device": `{"devices":[{"id":"nd1","name":"a","address":"10.0.0.1","kind":"snmp","snmp":{"version":"2c","community":"c"}},{"id":"nd2","name":"b","address":"10.0.0.1","kind":"snmp","snmp":{"version":"2c","community":"c"}}]}`,
+		"invalid":     `{"devices":[{"id":"nd1","name":"a","address":"127.0.0.1","kind":"snmp","snmp":{"version":"2c","community":"c"}}]}`,
+	} {
+		if err := s.Replace([]byte(bad)); err == nil {
+			t.Errorf("%s was accepted", name)
+		}
+		if len(s.Store.List()) != 3 {
+			t.Fatalf("%s changed the devices", name)
+		}
+	}
+	// an empty list empties it
+	if err := s.Replace([]byte(`{"devices":[]}`)); err != nil || len(s.Store.List()) != 0 {
+		t.Errorf("%v %+v", err, s.Store.List())
+	}
+}

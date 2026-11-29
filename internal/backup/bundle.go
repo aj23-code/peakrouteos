@@ -38,11 +38,14 @@ const (
 	FileNetwork = "settings/network.json"
 	// FileNames holds the nicknames of the devices (client_names.json): a label for each hardware address, part of the settings but
 	// restored at once, as they have no commit.
-	FileNames  = "settings/client_names.json"
-	FileAuth   = "admins/auth.json"
-	FileSys    = "admins/sys.json"
-	certPrefix = "certificates/"
-	histPrefix = "history/"
+	FileNames = "settings/client_names.json"
+	// FileWatched holds the switches and access points the router watches (network_devices.json), with their SNMP secrets and tokens:
+	// settings too, restored at once like the nicknames. A router that never watched anything has no such file.
+	FileWatched = "settings/network_devices.json"
+	FileAuth    = "admins/auth.json"
+	FileSys     = "admins/sys.json"
+	certPrefix  = "certificates/"
+	histPrefix  = "history/"
 )
 
 // CertFiles are the files of the certificates section, by name in the certificate directory.
@@ -103,7 +106,7 @@ type Bundle struct {
 
 func allowedPath(p string) bool {
 	switch p {
-	case FileNetwork, FileNames, FileAuth, FileSys:
+	case FileNetwork, FileNames, FileWatched, FileAuth, FileSys:
 		return true
 	}
 	if rest, ok := strings.CutPrefix(p, certPrefix); ok {
@@ -323,7 +326,7 @@ func snapshotDB(p string) ([]byte, error) {
 func Collect(src Source) (*Bundle, error) {
 	b := &Bundle{Files: map[string][]byte{}}
 	b.Manifest = Manifest{Created: src.Now.Unix(), Hostname: src.Hostname, Software: src.Software, Ports: src.Ports}
-	for p, file := range map[string]string{FileNetwork: "network.json", FileNames: "client_names.json", FileAuth: "auth.json", FileSys: "sys.json"} {
+	for p, file := range map[string]string{FileNetwork: "network.json", FileNames: "client_names.json", FileWatched: "network_devices.json", FileAuth: "auth.json", FileSys: "sys.json"} {
 		body, ok, err := readIfThere(filepath.Join(src.ConfigDir, file))
 		if err != nil {
 			return nil, fmt.Errorf("reading %s: %w", file, err)

@@ -37,6 +37,18 @@ func (s *Service) now() time.Time {
 	return time.Now()
 }
 
+// Replace puts the devices of a backup in place of the ones watched now. What was read from the old ones is forgotten (an id may now mean
+// another device); the next round reads the new ones.
+func (s *Service) Replace(body []byte) error {
+	if err := s.Store.Replace(body); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	s.status = nil
+	s.mu.Unlock()
+	return nil
+}
+
 // Run polls every enabled device each round until ctx ends.
 func (s *Service) Run(ctx context.Context) {
 	every := s.Every
@@ -89,6 +101,10 @@ func (s *Service) Poll(ctx context.Context, d Device) Status {
 	now := s.now()
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	// what was read of a device that has since been taken out, or moved to another address, is not kept
+	if cur, ok := s.Store.Get(d.ID); !ok || cur.Address != d.Address || cur.Kind != d.Kind {
+		return Status{}
+	}
 	if s.status == nil {
 		s.status = map[string]*Status{}
 	}

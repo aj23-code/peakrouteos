@@ -10,7 +10,7 @@ restore chapter of the user documentation.
 
 | Section | Contents | When restored |
 |---|---|---|
-| **Settings** | `network.json`: ports, networks and their subnets and DHCP servers, **reserved addresses**, routes, firewall, DNS, VPN (all keys, the OpenVPN authority, devices), DDNS passwords, Wi-Fi, host name, time and syslog settings; and `client_names.json`, the **nicknames** of the devices | `network.json` becomes the **draft**: reviewed and committed from the bar at the top, with the usual confirmation. The nicknames come back **at once** (they are only labels, there is nothing to commit) and replace the ones the router has; a backup made before nicknames existed has none and leaves the router's own alone |
+| **Settings** | `network.json`: ports, networks and their subnets and DHCP servers, **reserved addresses**, routes, firewall, DNS, VPN (all keys, the OpenVPN authority, devices), DDNS passwords, Wi-Fi, host name, time and syslog settings; and `client_names.json`, the **nicknames** of the devices; and `network_devices.json`, the **watched switches and access points** with their SNMP secrets, monitoring tokens and trusted certificates | `network.json` becomes the **draft**: reviewed and committed from the bar at the top, with the usual confirmation. The nicknames come back **at once** (they are only labels, there is nothing to commit) and replace the ones the router has; a backup made before nicknames existed has none and leaves the router's own alone. The watched devices come back **at once** too and replace the ones watched now (docs/device-pages.md); a backup without that file leaves them alone. A router from before they were in backups cannot open a backup that holds them: update it first |
 | **Administrators** | `auth.json` (accounts, password hashes, roles, session timeout) and the operating mode from `sys.json` | at once; **everyone is signed out** |
 | **Certificates** | the web authority and its key, the web certificate and its key, the custom marker and extra names (docs/certificates.md) | at once |
 | **History** (off unless asked for) | the traffic, internet quality and firewall log databases, how much each device has used the internet (`client_usage.json`) and when each was last seen (`client_presence.json`) | when the router next starts |
@@ -18,6 +18,11 @@ restore chapter of the user documentation.
 The settings in a backup are the ones that are **running** (the committed `network.json`), never changes still in the draft. Not in a
 backup: web sessions, DHCP leases, the draft, the update settings and history of this device, and everything the router can make again from the settings (every generated
 file under `/etc`). The machine's own identity (its build, kernel) is not restored.
+
+**Also not in a backup yet** (found 2026-11-29): AdGuard Home's own settings (`/var/lib/adguardhome/AdGuardHome.yaml`: filter lists, custom
+block and allow rules, anything changed in its interface), the device pages' history (`device_history.db`), the failover log
+(`failover_events.json`), and, on an access point, the monitoring token (`monitor_token.json`: after restoring an access point, make a new
+token and enter it on the router).
 
 ## 2. The file
 

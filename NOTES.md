@@ -1697,6 +1697,8 @@ every future page works on every screen automatically.
 
 - **Link speed for a device plugged into the router (2026-11-29).** `devices.RouterPort` (moved out of main.go's `Where` closure) sets `Where.Direct` and `SpeedMbps` (sysfs `speed` through `network.EnrichInterfaceDetails`) only when the bridge has no other address on the physical port and no forwarding LLDP neighbour is there; `device.js` adds the *Port link* row and drops the "behind"/"switch beyond" hint then. Heuristic: a silent unmanaged switch with one device looks direct, and the bridge forgets quiet addresses after 5 minutes.
 
+- **Watched devices in backups (2026-11-29; docs/backup.md).** `backup.FileWatched` (`settings/network_devices.json`, only when the file exists), `Env.Watched` (`netdevices.Service.Replace` -> `Store.Replace`/`ParseFile`, set in main.go), `SettingsReport.Watched`; restored at once with the settings, checked before anything changes; `Poll` drops a reading of a device that was removed or moved meanwhile. No schema bump: an older router refuses the unknown path. Still left out, listed in docs/backup.md: AdGuard Home's settings, `device_history.db`, `failover_events.json`, the AP's `monitor_token.json`.
+
 ## 12. Open questions for the maintainer
 
 - 9e first slice: DHCP only (a dnsmasq restart cannot lock anyone out) or LAN address plus DHCP.

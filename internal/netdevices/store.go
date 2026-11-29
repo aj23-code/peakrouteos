@@ -7,6 +7,7 @@ import (
 	"net/netip"
 	"os"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -31,6 +32,60 @@ const (
 type storeFile struct {
 	Devices []Device `json:"devices"`
 	Next    int      `json:"next"`
+}
+
+var idPattern = regexp.MustCompile(`^nd([1-9][0-9]{0,8})$`)
+
+// ParseFile reads the contents of the store's file as a backup holds it, and checks every device as it would be checked when added: the
+// devices, and the number the next one added would get.
+func ParseFile(body []byte) ([]Device, int, error) {
+	var f storeFile
+	if err := json.Unmarshal(body, &f); err != nil {
+		return nil, 0, errors.New("the list of watched devices cannot be read")
+	}
+	if len(f.Devices) > MaxDevices {
+		return nil, 0, fmt.Errorf("there are more than %d watched devices", MaxDevices)
+	}
+	next := max(f.Next, 1)
+	check := &Store{}
+	for _, d := range f.Devices {
+		m := idPattern.FindStringSubmatch(d.ID)
+		if m == nil {
+			return nil, 0, fmt.Errorf("a watched device has a bad id %q", d.ID)
+		}
+		if errs := Validate(d); len(errs) > 0 {
+			return nil, 0, fmt.Errorf("the watched device %q is not valid: %w", d.Name, errs)
+		}
+		for _, o := range check.list {
+			if o.ID == d.ID {
+				return nil, 0, fmt.Errorf("two watched devices have the id %s", d.ID)
+			}
+		}
+		if err := check.clash(d, d.ID); err != nil {
+			return nil, 0, fmt.Errorf("the watched device %q is there twice: %w", d.Name, err)
+		}
+		check.list = append(check.list, d)
+		n, _ := strconv.Atoi(m[1])
+		next = max(next, n+1)
+	}
+	return check.list, next, nil
+}
+
+// Replace puts the devices of a backup in place of the ones watched now.
+func (s *Store) Replace(body []byte) error {
+	list, next, err := ParseFile(body)
+	if err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	oldList, oldNext := s.list, s.next
+	s.list, s.next = list, max(next, s.next) // an id is not used again
+	if err := s.save(); err != nil {
+		s.list, s.next = oldList, oldNext
+		return err
+	}
+	return nil
 }
 
 // OpenStore reads the file (a missing one is an empty list; an unreadable one is an error, so that it is not written over).

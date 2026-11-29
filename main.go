@@ -319,6 +319,7 @@ func main() {
 			netdevices.KindAP:   &netdevices.APDriver{Pin: func(id, fp string) { _ = wstore.SetFingerprint(id, fp) }},
 		}}
 		whileRouter(watched.Run)
+		c.Backup.Watched = watched // they are in backups, and restored with the settings
 		mux.HandleFunc("/api/v1/network-devices", requireAuth(routerOnly(watched.HandleCollection)))
 		mux.HandleFunc("/api/v1/network-devices/{id}", requireAuth(routerOnly(watched.HandleItem)))
 		mux.HandleFunc("/api/v1/network-devices/{id}/poll", requireAuth(routerOnly(watched.HandlePoll)))
