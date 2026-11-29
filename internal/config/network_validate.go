@@ -187,6 +187,7 @@ func (c NetworkConfig) Validate() error {
 
 	// --- Reserved addresses ---
 	c.validateReservations(add, lanPrefix, lanOK, lanIP)
+	c.validateBlocked(add)
 
 	// --- Country ---
 	if c.Country != "" && !IsCountry(c.Country) {

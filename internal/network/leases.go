@@ -37,6 +37,9 @@ type ClientLease struct {
 	// differ from the one it holds now until it asks again.
 	Reserved    bool   `json:"reserved,omitempty"`
 	Reservation string `json:"reservation,omitempty"`
+	// Blocked: the router passes nothing on for the device; BlockChange is what the draft changes about that ("added", "removed"; empty: nothing).
+	Blocked     bool   `json:"blocked,omitempty"`
+	BlockChange string `json:"block_change,omitempty"`
 	// ReserveChange: what the draft does to the device's reservation, until it is committed ("added", "removed", "changed"; empty: nothing).
 	ReserveChange string `json:"reserve_change,omitempty"`
 	// Static: the device has an address of its own that it did not get from this router's DHCP server; the router only knows it from its
@@ -159,6 +162,21 @@ func localSubnets(cfg config.NetworkConfig) []localSubnet {
 		add(n.Name, n.IP, n.Netmask)
 	}
 	return subnets
+}
+
+// MarkBlocked says which devices the router blocks, and what the draft changes about that.
+func MarkBlocked(leases []ClientLease, active, draft config.NetworkConfig) {
+	for i := range leases {
+		l := &leases[i]
+		was, will := active.IsBlocked(l.MACAddress), draft.IsBlocked(l.MACAddress)
+		l.Blocked, l.BlockChange = was, ""
+		switch {
+		case will && !was:
+			l.BlockChange = "added"
+		case was && !will:
+			l.BlockChange = "removed"
+		}
+	}
 }
 
 // LabelNetworks says which local network each lease is on (the one whose subnet holds the address; the default network is called LAN)

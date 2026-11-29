@@ -207,6 +207,7 @@ func DiffNetwork(active, candidate NetworkConfig) []Change {
 	changes = append(changes, diffNetworks(active, candidate)...)
 	changes = append(changes, diffPortNetworks(active, candidate)...)
 	changes = append(changes, diffRoutes(active.Routes, candidate.Routes)...)
+	changes = append(changes, diffBlocked(active.BlockedDevices, candidate.BlockedDevices)...)
 	return append(changes, diffReservations(active.Reservations, candidate.Reservations)...)
 }
 

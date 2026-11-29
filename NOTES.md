@@ -1701,6 +1701,8 @@ every future page works on every screen automatically.
 
 - **The rest of the state in backups (2026-11-29).** `HistoryFiles` gained `device_history.db` and `failover_events.json`; `FileMonitor` (`monitor_token.json`, `Env.Monitor` set in daemon.go) and `FileFiltering` (`filtering.Settings`: reads `/var/lib/adguardhome/AdGuardHome.yaml`, `Replace` stops `peakroute-adguard` if active, writes, chowns to the folder's owner (the unit is `DynamicUser`), starts; `CheckSettings` requires the web address on 127.0.0.1:3001; set in main.go unless -dev). A bad AdGuard file is skipped, not fatal. **Not tried with a real AdGuard Home:** the check is written against the layout of its v0.107 file, and the ownership takeover of a folder made by a restore is systemd's documented behaviour, unverified here. Left out on purpose: sessions, leases, draft, update settings and history, generated files.
 
+- **Block this device (2026-11-29; docs/firewall.md, "Blocked devices").** `config.BlockedDevice` (`blocked.go`, diff and validation), `translator.nftablesBlocked` (first in the forward chain of `inet filter`; only the normalized MAC reaches the file), `devices.Cutter` (3 rounds of `conntrack -D -s` and `--reply-src` for a newly blocked device; started in main.go unless -dev), `network.MarkBlocked` (`blocked`, `block_change` on leases and the device detail), `netapi/blocked.go` (routes in main.go), UI: `device.js` (`dev-block`), `leases.js` tag, `blocked.js` card on Firewall, Rules. Forward traffic only, by decision: the router stays reachable.
+
 ## 12. Open questions for the maintainer
 
 - 9e first slice: DHCP only (a dnsmasq restart cannot lock anyone out) or LAN address plus DHCP.

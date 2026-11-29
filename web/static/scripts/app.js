@@ -242,11 +242,13 @@ function loadView(viewName, fromHistory) {
                 activeViewCleanup = window.RoutesModule.init();
             }
             break;
-        case 'firewall-rules':
-            if (window.FirewallRulesModule) {
-                activeViewCleanup = window.FirewallRulesModule.init();
-            }
+        case 'firewall-rules': {
+            const cleanups = [];
+            if (window.FirewallRulesModule) cleanups.push(window.FirewallRulesModule.init());
+            if (window.BlockedModule) cleanups.push(window.BlockedModule.init());
+            activeViewCleanup = () => cleanups.forEach(f => { if (typeof f === 'function') f(); });
             break;
+        }
         case 'firewall-forwards':
             if (window.FirewallForwardsModule) {
                 activeViewCleanup = window.FirewallForwardsModule.init();

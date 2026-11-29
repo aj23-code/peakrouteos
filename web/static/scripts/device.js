@@ -83,6 +83,8 @@ window.DevicePage = (function () {
         const st = $('dev-status');
         st.textContent = d.status === 'online' ? 'Online' : d.status === 'offline' ? 'Offline' : 'Not known';
         st.className = 'tag ' + (d.status === 'online' ? 'tag-ok' : d.status === 'offline' ? 'tag-warn' : '');
+        if (d.blocked) { st.textContent += ' · Blocked'; st.className = 'tag tag-warn'; }
+        renderBlock();
 
         let mac = `<code class="code-mac">${escapeHtml(d.mac)}</code>`;
         if (d.private_address) mac += ' <span class="form-hint" title="The device made up this address itself, to be harder to follow from network to network. It may change, and it names no maker.">private address</span>';
@@ -362,6 +364,41 @@ window.DevicePage = (function () {
         box.innerHTML = parts.join('');
     }
 
+    // ---------------------------------------------------------------- blocking (docs/firewall.md, "Blocked devices")
+
+    let blockBusy = false;
+    let blockError = '';
+
+    function renderBlock() {
+        const box = $('dev-block');
+        const d = detail;
+        if (!d) { box.innerHTML = ''; return; }
+        const willBeBlocked = d.block_change === 'added' || (d.blocked && d.block_change !== 'removed');
+        let label = 'Block this device', note = 'Stops it reaching the internet and your other networks. It stays connected to its own network.';
+        if (d.block_change === 'added') { label = 'Cancel blocking'; note = 'It will be blocked when you commit the change from the bar at the top.'; }
+        else if (d.block_change === 'removed') { label = 'Keep it blocked'; note = 'It will be unblocked when you commit the change from the bar at the top.'; }
+        else if (d.blocked) { label = 'Unblock this device'; note = 'It cannot reach the internet or your other networks.'; }
+        box.innerHTML = `<div class="dev-block">
+            <button type="button" class="cfg-btn ${willBeBlocked ? 'cfg-btn--ghost' : 'cfg-btn--danger'}" id="dev-block-btn" data-to="${willBeBlocked ? '' : '1'}"${blockBusy ? ' disabled' : ''}>${label}</button>
+            <span class="form-hint">${note}</span>
+            ${blockError ? `<p class="field-error" role="alert">${escapeHtml(blockError)}</p>` : ''}</div>`;
+    }
+
+    async function setBlocked(on) {
+        blockBusy = true; blockError = ''; renderBlock();
+        const res = await apiFetch(`/api/v1/clients/${encodeURIComponent(mac)}/block`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ blocked: on, name: detail ? detail.name : '' }) });
+        blockBusy = false;
+        if (!res || !res.ok) {
+            let err = {};
+            try { err = res ? await res.json() : {}; } catch (e) { /* not JSON */ }
+            blockError = err.error || 'The change could not be saved.';
+            renderBlock();
+            return;
+        }
+        if (window.ConfigBanner) window.ConfigBanner.refresh();
+        await loadDetail();
+    }
+
     // ---------------------------------------------------------------- lifecycle
 
     function pickRange(r) {
@@ -389,6 +426,10 @@ window.DevicePage = (function () {
             const b = e.target.closest('.time-btn');
             if (b) pickRange(b.dataset.range);
         });
+        $('dev-block').addEventListener('click', (e) => {
+            const b = e.target.closest('#dev-block-btn');
+            if (b && !blockBusy) setBlocked(!!b.dataset.to);
+        });
         $('dev-canvas').addEventListener('mousemove', hoverMove);
         $('dev-canvas').addEventListener('mouseleave', () => { $('dev-hover').innerHTML = '&nbsp;'; });
     }
@@ -396,11 +437,11 @@ window.DevicePage = (function () {
     function init(address) {
         wire();
         mac = String(address || '').toLowerCase();
-        detail = null; hist = null; gone = false;
+        detail = null; hist = null; gone = false; blockBusy = false; blockError = '';
         showMessage('');
         $('dev-title').textContent = 'Device';
         $('dev-subtitle').textContent = '';
-        ['dev-identity', 'dev-connection', 'dev-stats', 'dev-events', 'dev-strip', 'dev-conns', 'dev-dns', 'dev-fw'].forEach(id => { $(id).innerHTML = ''; });
+        ['dev-identity', 'dev-connection', 'dev-stats', 'dev-events', 'dev-strip', 'dev-conns', 'dev-dns', 'dev-fw', 'dev-block'].forEach(id => { $(id).innerHTML = ''; });
         document.querySelectorAll('#dev-picker .time-btn').forEach(b => b.classList.toggle('active', b.dataset.range === range));
         drawChart();
         loadDetail().then(() => { loadConnections(); loadDNS(); loadFirewall(); });

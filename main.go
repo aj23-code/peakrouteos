@@ -273,6 +273,8 @@ func main() {
 	}
 	mux.HandleFunc("/api/v1/routes", requireAuth(routerOnly(netAPI.HandleRoutes)))
 	mux.HandleFunc("/api/v1/dhcp/reservations", requireAuth(routerOnly(netAPI.HandleReservations)))
+	mux.HandleFunc("/api/v1/blocked", requireAuth(routerOnly(netAPI.HandleBlocked)))
+	mux.HandleFunc("PUT /api/v1/clients/{mac}/block", requireAuth(routerOnly(netAPI.HandleBlockDevice)))
 	// Nicknames for the devices in the client list: only labels, saved at once, kept in a file of their own (internal/clientnames)
 	clientNames := clientnames.New(filepath.Join(configDir, "client_names.json"))
 	clientNames.Load()
@@ -505,9 +507,13 @@ func main() {
 			leases[i].Nickname = clientNames.Get(leases[i].MACAddress)
 		}
 		network.LabelNetworks(leases, active)
-		if draft, ok := cfgMgr.StagedNetworkConfig(); ok {
+		draft, ok := cfgMgr.StagedNetworkConfig()
+		if ok {
 			network.MarkReservationChanges(leases, active, draft)
+		} else {
+			draft = active
 		}
+		network.MarkBlocked(leases, active, draft)
 	}
 	mux.HandleFunc("/api/v1/dhcp/leases", requireAuth(network.LeaseHandler(func(ctx context.Context) []network.ClientLease { return clientList(ctx) }, annotateClients)))
 
@@ -595,6 +601,28 @@ func main() {
 	mux.HandleFunc("GET /api/v1/clients/{mac}/history", requireAuth(routerOnly(deviceSvc.HandleHistory)))
 	mux.HandleFunc("GET /api/v1/clients/{mac}/firewall", requireAuth(routerOnly(deviceSvc.HandleFirewall)))
 	mux.HandleFunc("GET /api/v1/clients/{mac}/dns", requireAuth(routerOnly(deviceSvc.HandleDNS)))
+
+	// A device that is blocked loses the connections it has open, too (the firewall drops what it sends; devices/cutter.go)
+	if !c.Dev {
+		whileRouter((&devices.Cutter{
+			Exec: runner,
+			Blocked: func() []string {
+				var out []string
+				for _, b := range cfgMgr.NetworkConfig().BlockedDevices {
+					out = append(out, b.MAC)
+				}
+				return out
+			},
+			Addresses: func(ctx context.Context) map[string][]string {
+				out := map[string][]string{}
+				for _, l := range clientList(ctx) {
+					mac := strings.ToLower(l.MACAddress)
+					out[mac] = append(out[mac], l.IPAddress)
+				}
+				return out
+			},
+		}).Run)
+	}
 
 	// Removing a device that is gone from the Clients list: its lease, its neighbour (ARP) entry, the presence memory and its nickname
 	leaseFile := network.LeasePaths[len(network.LeasePaths)-1]

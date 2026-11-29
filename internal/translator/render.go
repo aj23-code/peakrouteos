@@ -485,7 +485,7 @@ table inet filter {
 %[3]s    }
     chain forward {
         type filter hook forward priority filter; policy drop;
-        ct state established,related accept
+%[10]s        ct state established,related accept
         ct state invalid drop
 %[5]s%[7]s        iifname "%[1]s" oifname %[2]s accept
 %[4]s    }
@@ -500,7 +500,7 @@ table ip nat {
         oifname %[2]s masquerade
     }
 }
-%[9]s`, lan, wanMatch(cfg), inputExtra, forwardExtra, mssClamp(cfg), fwParts.input, fwParts.forward, fwParts.preroute+nftablesFilterChain(cfg, lan), renderAccounting(cfg)+qosMarkTable(cfg, lan))
+%[9]s`, lan, wanMatch(cfg), inputExtra, forwardExtra, mssClamp(cfg), fwParts.input, fwParts.forward, fwParts.preroute+nftablesFilterChain(cfg, lan), renderAccounting(cfg)+qosMarkTable(cfg, lan), nftablesBlocked(cfg))
 }
 
 // UsageTable is the nftables table the per-device usage is counted in (the daemon reads its sets, network/usage.go).

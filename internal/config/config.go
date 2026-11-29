@@ -132,6 +132,8 @@ type NetworkConfig struct {
 	Routes        []Route         `json:"routes,omitempty"`
 	// Addresses kept for particular devices: the DHCP server always gives a device (by its hardware address) the same address
 	Reservations []Reservation `json:"reservations,omitempty"`
+	// Devices the router passes nothing on for (blocked.go)
+	BlockedDevices []BlockedDevice `json:"blocked_devices,omitempty"`
 	// Further local networks, and which LAN ports carry them. LanIsolated is the default network's
 	// own isolation switch (the extra networks carry theirs).
 	LanIsolated bool `json:"lan_isolated,omitempty"`
@@ -279,6 +281,10 @@ func (c NetworkConfig) clone() NetworkConfig {
 	c.Reservations = append([]Reservation(nil), c.Reservations...)
 	if len(c.Reservations) == 0 {
 		c.Reservations = nil
+	}
+	c.BlockedDevices = append([]BlockedDevice(nil), c.BlockedDevices...)
+	if len(c.BlockedDevices) == 0 {
+		c.BlockedDevices = nil
 	}
 	if len(c.Networks) > 0 {
 		nets := make([]Network, len(c.Networks))

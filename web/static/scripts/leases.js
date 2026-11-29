@@ -41,6 +41,10 @@ window.DHCPModule = (function () {
         const label = escapeHtml(shown || c.mac_address);
         // the name opens the device's own page; a device with no name of its own is opened by its hardware address
         main = `<a href="#device/${mac}" class="client-link" title="Open this device's page">${main || escapeHtml(c.mac_address)}</a>`;
+        // blocked on its page (Block this device)
+        if (c.block_change === 'added') main += ' <span class="tag tag-draft">Block in draft</span>';
+        else if (c.block_change === 'removed') main += ' <span class="tag tag-draft">Unblock in draft</span>';
+        else if (c.blocked) main += ' <span class="tag tag-warn">Blocked</span>';
         return `<td>${main} <button type="button" class="client-rename" data-rename="${mac}" title="${c.nickname ? 'Change the nickname' : 'Give this device a nickname'}" aria-label="Rename ${label}">&#9998;</button></td>`;
     }
 

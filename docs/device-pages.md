@@ -175,6 +175,8 @@ Opened from the Clients list (the name is a link; `#device/<mac>` so it can be b
   Links go to the firewall pages. A rule is judged by what it says, not by whether it would win over an earlier one (the page does not
   evaluate the order).
 
+- **Block this device** (2026-11-29): a button in the *Device* card; see docs/firewall.md, "Blocked devices".
+
 ## 4. SNMP: what it takes
 
 - **A library, or our own:** `github.com/gosnmp/gosnmp` (BSD-2, widely used, v1, v2c and v3) is the usual choice; the other way is a small

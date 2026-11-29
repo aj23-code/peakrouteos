@@ -86,8 +86,11 @@ type Detail struct {
 	SSID           string `json:"ssid,omitempty"`
 	Band           string `json:"band,omitempty"`
 	// Wifi is how the device is doing on one of the router's own radios, while it is there.
-	Wifi     *wireless.Station `json:"wifi,omitempty"`
-	Attached *Where            `json:"attached,omitempty"`
+	// Blocked: the router passes nothing on for the device; BlockChange is what the draft changes about that.
+	Blocked     bool              `json:"blocked,omitempty"`
+	BlockChange string            `json:"block_change,omitempty"`
+	Wifi        *wireless.Station `json:"wifi,omitempty"`
+	Attached    *Where            `json:"attached,omitempty"`
 	// Edge is the switch port or access point the watched equipment has the device on: further along than Attached, which is only the router's own port.
 	Edge       *netdevices.Location `json:"edge,omitempty"`
 	TotalBytes uint64               `json:"total_bytes"`
@@ -159,7 +162,7 @@ func (s *Service) HandleClient(w http.ResponseWriter, r *http.Request) {
 		MAC: mac, Vendor: oui.Vendor(mac), PrivateAddress: oui.Private(mac), Name: displayName(l), Hostname: hostname(l), Nickname: l.Nickname,
 		IP: l.IPAddress, Network: l.Network, Static: l.Static, SeenOn: l.SeenOn, Reserved: l.Reserved, Reservation: l.Reservation,
 		LeaseText: l.ExpiryText, Status: l.Status, LastSeen: l.LastSeen, Connection: l.Connection, SSID: l.SSID, Band: l.Band,
-		TotalBytes: l.TotalBytes, HistoryKept: s.History != nil, Events: []devhistory.Event{},
+		TotalBytes: l.TotalBytes, HistoryKept: s.History != nil, Events: []devhistory.Event{}, Blocked: l.Blocked, BlockChange: l.BlockChange,
 	}
 	if s.Stations != nil && l.Connection == "wifi" {
 		for _, st := range s.Stations(r.Context()).Stations {

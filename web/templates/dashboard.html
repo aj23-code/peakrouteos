@@ -804,6 +804,7 @@
 
         <div id="fw-message" class="form-message hidden" role="alert"></div>
         <div id="fw-body"></div>
+        <div id="blocked-body" class="card-stack"></div>
       </div>
 
       <!-- View: Port forwarding -->
@@ -1073,6 +1074,7 @@
           <section class="card">
             <div class="net-card-head"><h2>Device</h2><span id="dev-status" class="tag"></span></div>
             <dl class="inet-live" id="dev-identity"></dl>
+            <div id="dev-block"></div>
           </section>
           <section class="card">
             <div class="net-card-head"><h2>Connection</h2></div>
@@ -1196,6 +1198,7 @@
   <script src="/static/scripts/wireless.js"></script>
   <script src="/static/scripts/settings.js"></script>
   <script src="/static/scripts/firewall_rules.js"></script>
+  <script src="/static/scripts/blocked.js"></script>
   <script src="/static/scripts/firewall_forwards.js"></script>
   <script src="/static/scripts/firewall_connections.js"></script>
   <script src="/static/scripts/firewall_log.js"></script>

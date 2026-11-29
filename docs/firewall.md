@@ -384,6 +384,24 @@ Each stage is its own commit with tests and updates this document.
 6. **Connections page** (done): the connection table with names, NAT, data, search and protocol filter.
 7. **Logging** (done): the firewall log store and the **Firewall, Logs** page (2026-10-11; before that a *Logged traffic* card on the Rules page and the raw lines in the journal). Still to do before the user documentation: screenshots in this document.
 
+## Blocked devices
+
+*Block this device* on a device's page (Clients) cuts one device off, without writing a rule (built 2026-11-29).
+
+- **Matched by hardware address** (`blocked_devices` in `network.json`, up to 256; the name kept with it is only for people), so a new IP
+  address changes nothing. A device that changes its hardware address (a "private address" switched or reset) is a new device.
+- **What is cut:** everything it sends *through* the router: to the internet and to other local networks, forwarded ports included. The
+  drop (`ether saddr { … } counter drop`) is the first rule of the forward chain, before established connections are accepted, so open
+  connections stop at once; the daemon also takes its connections out of the connection table (`conntrack -D`, `devices/cutter.go`) so
+  that answers stop arriving. It wins over every rule and port forward.
+- **What is not:** the router itself (it keeps its address, DNS answers and the web interface, so blocking your own computer cannot lock
+  you out) and the devices **on its own network**: that traffic is switched and never passes the router.
+- **A draft** like the rest of the firewall: it counts when committed. The Clients list tags blocked devices, and **Firewall, Rules** lists
+  them all (also ones no longer on the Clients list) with *Unblock*.
+- **API:** `GET /api/v1/blocked`; `PUT /api/v1/clients/{mac}/block` `{"blocked", "name"}`.
+- **Tried** against a real kernel in network namespaces (`translator/blocked_test.go`), including a ping already running when the block is
+  applied. Not yet on the router.
+
 ## 12. Not planned (yet)
 
 Address and port groups (aliases) · NAT reflection · time schedules · per-rule bandwidth limits · IPv6 (the whole router
