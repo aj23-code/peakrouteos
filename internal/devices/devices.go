@@ -97,10 +97,18 @@ func displayName(l network.ClientLease) string {
 	switch {
 	case l.Nickname != "":
 		return l.Nickname
-	case l.Hostname != "" && l.Hostname != "*":
-		return l.Hostname
+	case hostname(l) != "":
+		return hostname(l)
 	}
 	return l.IPAddress
+}
+
+// hostname is the name the device gave itself, "" when it gave none (the lease list's stand-ins for that are not names).
+func hostname(l network.ClientLease) string {
+	if l.Hostname == "*" || l.Hostname == "Unknown Device" {
+		return ""
+	}
+	return l.Hostname
 }
 
 func (s *Service) find(ctx context.Context, mac string) (network.ClientLease, bool) {
@@ -145,13 +153,10 @@ func (s *Service) HandleClient(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d := Detail{
-		MAC: mac, Vendor: oui.Vendor(mac), PrivateAddress: oui.Private(mac), Name: displayName(l), Hostname: l.Hostname, Nickname: l.Nickname,
+		MAC: mac, Vendor: oui.Vendor(mac), PrivateAddress: oui.Private(mac), Name: displayName(l), Hostname: hostname(l), Nickname: l.Nickname,
 		IP: l.IPAddress, Network: l.Network, Static: l.Static, SeenOn: l.SeenOn, Reserved: l.Reserved, Reservation: l.Reservation,
 		LeaseText: l.ExpiryText, Status: l.Status, LastSeen: l.LastSeen, Connection: l.Connection, SSID: l.SSID, Band: l.Band,
 		TotalBytes: l.TotalBytes, HistoryKept: s.History != nil, Events: []devhistory.Event{},
-	}
-	if d.Hostname == "*" {
-		d.Hostname = ""
 	}
 	if s.Stations != nil && l.Connection == "wifi" {
 		for _, st := range s.Stations(r.Context()).Stations {

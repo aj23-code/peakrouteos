@@ -174,13 +174,41 @@ func (s *Service) Locate(mac string) *Location {
 			if !st.Reachable {
 				score += 5000 // what a device that is not answering said is the last choice
 			}
-			if best == nil || score < bestScore {
+			// a device that roamed is still listed by the access point it left for a while: the newer association is where it is
+			newer := best != nil && score == bestScore && d.Kind == KindAP && best.Kind == KindAP && c.ConnectedSeconds < best.Client.ConnectedSeconds
+			if best == nil || score < bestScore || newer {
 				cp := l
 				best, bestScore = &cp, score
 			}
 		}
 	}
 	return best
+}
+
+// WifiClients are the devices the watched access points have associated now, by hardware address. Only a fresh reading counts (the access
+// point answered the last time it was asked, within three rounds): the router takes these devices to be here and on Wi-Fi, which it cannot
+// see for itself when an access point is behind one of its ports.
+func (s *Service) WifiClients() map[string]Client {
+	every := s.Every
+	if every <= 0 {
+		every = time.Minute
+	}
+	out := map[string]Client{}
+	for _, d := range s.Store.List() {
+		if d.Kind != KindAP || !d.Enabled {
+			continue
+		}
+		st := s.StatusOf(d.ID)
+		if st.Record == nil || !st.Reachable || s.now().Sub(st.PolledAt) > 3*every {
+			continue
+		}
+		for _, c := range st.Record.Clients {
+			if old, ok := out[c.MAC]; !ok || c.ConnectedSeconds < old.ConnectedSeconds {
+				out[c.MAC] = c
+			}
+		}
+	}
+	return out
 }
 
 // Names are the watched devices' names, for the pages.

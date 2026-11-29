@@ -31,7 +31,7 @@ func rig(t *testing.T) (*Service, *devhistory.Store) {
 			return []network.ClientLease{
 				{MACAddress: "a8:bb:cc:00:00:01", IPAddress: "192.168.1.50", Hostname: "laptop", Nickname: "Alec's laptop", Network: "LAN", Status: "online", Connection: "wifi",
 					SSID: "Home", Band: "5 GHz", TotalBytes: 12345, Reserved: true, Reservation: "192.168.1.50", ExpiryText: "in 11 h", LastSeen: now.Unix()},
-				{MACAddress: "02:11:22:33:44:55", IPAddress: "192.168.1.60", Hostname: "*", Status: "offline", Connection: "wired", Static: false},
+				{MACAddress: "02:11:22:33:44:55", IPAddress: "192.168.1.60", Hostname: "Unknown Device", Status: "offline", Connection: "wired", Static: false},
 			}
 		},
 		Stations: func(context.Context) wireless.StationReport {

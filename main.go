@@ -308,6 +308,20 @@ func main() {
 		Log:       log.Printf,
 	}
 	go daemon.RunWhile(pollerCtx, routerWorkEvery, func() bool { return isRouter() && cfgMgr.NetworkConfig().FilterOn() }, clientSync.Run)
+	// Switches and access points the router watches (docs/device-pages.md, phase 3): read over SNMP, and each says which port has which device
+	var watched *netdevices.Service
+	if wstore, err := netdevices.OpenStore(filepath.Join(configDir, "network_devices.json")); err != nil {
+		log.Printf("[!] Watched devices unavailable: %v", err)
+	} else {
+		watched = &netdevices.Service{Store: wstore, Drivers: map[string]netdevices.Driver{
+			netdevices.KindSNMP: &netdevices.SNMPDriver{},
+			netdevices.KindAP:   &netdevices.APDriver{Pin: func(id, fp string) { _ = wstore.SetFingerprint(id, fp) }},
+		}}
+		whileRouter(watched.Run)
+		mux.HandleFunc("/api/v1/network-devices", requireAuth(routerOnly(watched.HandleCollection)))
+		mux.HandleFunc("/api/v1/network-devices/{id}", requireAuth(routerOnly(watched.HandleItem)))
+		mux.HandleFunc("/api/v1/network-devices/{id}/poll", requireAuth(routerOnly(watched.HandlePoll)))
+	}
 	// Who is here: Wi-Fi devices from the access points' station lists, the others asked with ARP, all remembered
 	presenceTracker := &presence.Tracker{
 		Path: filepath.Join(configDir, "client_presence.json"),
@@ -318,6 +332,16 @@ func main() {
 				links[s.MAC] = presence.Link{SSID: s.SSID, Band: s.Band}
 			}
 			return links, rep.Known
+		},
+		// what the watched access points have associated: a device behind one reaches the router by cable, and only they know it is on Wi-Fi
+		Remote: func() map[string]presence.Link {
+			links := map[string]presence.Link{}
+			if watched != nil {
+				for mac, cl := range watched.WifiClients() {
+					links[mac] = presence.Link{SSID: cl.SSID, Band: cl.Band}
+				}
+			}
+			return links
 		},
 		Probe: presence.ARPProber{}.Probe,
 		Targets: func() []presence.Target {
@@ -532,20 +556,6 @@ func main() {
 	}
 	netAPI.LLDPNeighbours = neighbours
 	mux.HandleFunc("/api/v1/lldp", requireAuth(routerOnly(netAPI.HandleLLDP)))
-	// Switches and access points the router watches (docs/device-pages.md, phase 3): read over SNMP, and each says which port has which device
-	var watched *netdevices.Service
-	if wstore, err := netdevices.OpenStore(filepath.Join(configDir, "network_devices.json")); err != nil {
-		log.Printf("[!] Watched devices unavailable: %v", err)
-	} else {
-		watched = &netdevices.Service{Store: wstore, Drivers: map[string]netdevices.Driver{
-			netdevices.KindSNMP: &netdevices.SNMPDriver{},
-			netdevices.KindAP:   &netdevices.APDriver{Pin: func(id, fp string) { _ = wstore.SetFingerprint(id, fp) }},
-		}}
-		whileRouter(watched.Run)
-		mux.HandleFunc("/api/v1/network-devices", requireAuth(routerOnly(watched.HandleCollection)))
-		mux.HandleFunc("/api/v1/network-devices/{id}", requireAuth(routerOnly(watched.HandleItem)))
-		mux.HandleFunc("/api/v1/network-devices/{id}/poll", requireAuth(routerOnly(watched.HandlePoll)))
-	}
 	deviceSvc := &devices.Service{
 		Where: func(ctx context.Context, mac string) *devices.Where {
 			att, ok := bridgeTable(ctx)[strings.ToLower(mac)]

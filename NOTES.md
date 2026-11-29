@@ -1693,6 +1693,8 @@ every future page works on every screen automatically.
 
 - **lldpd would not start on an updated router (2026-11-28).** Journal: "no _lldpd user for privilege separation". `/etc` is an overlay (`docs/updates.md`): its upper layer in `/data/overlay/etc` holds the `passwd` and `group` files from the day an account was first made on the machine, so a system user that a newer image's package adds (here `_lldpd`, made by lldpd's postinst) never shows on a router that was updated and not freshly flashed. `lldpCommand` (`translator/lldp.go`) now makes the group and user when missing, before enabling the service (test with fake tools). **The same will happen to any package added later that has a system user of its own:** create the user where it is first needed, as here, or merge the files at boot.
 
+- **Devices behind a watched AP showed as cable (2026-11-29, reported from the router; docs/device-pages.md, section 3d).** `presence.Tracker.Remote` (merged under the router's own radios in `wifi`) is fed by `netdevices.Service.WifiClients` (AP kind, enabled, reachable, polled within 3 rounds); main.go builds the watched service before the tracker. `netdevices.Client` gained `rx_mbps`, `tx_mbps`, `connected_seconds`; `Locate` breaks a tie between two APs by the newer association. `device.js`: one block per connection type (no "router port"/"switch port" rows for Wi-Fi), and the link speed arrows were the wrong way round (download is `tx_mbps`). `devices.hostname` treats the lease list's "Unknown Device" as no name. Needs no new AP release.
+
 ## 12. Open questions for the maintainer
 
 - 9e first slice: DHCP only (a dnsmasq restart cannot lock anyone out) or LAN address plus DHCP.

@@ -37,13 +37,15 @@ const (
 
 // Tracker follows the devices. Fill in the fields, call Load, then Run it (or call Round yourself).
 type Tracker struct {
-	Path    string                                            // where the memory is kept ("" keeps it in memory only)
-	Window  time.Duration                                     // how long after its last answer a device still counts as online (75 s when 0)
-	Every   time.Duration                                     // between rounds (20 s when 0)
-	Now     func() time.Time                                  // time.Now when nil
-	Wifi    func(ctx context.Context) (map[string]Link, bool) // the devices on Wi-Fi by MAC; false: could not be read
-	Probe   Prober                                            // nil: devices off Wi-Fi cannot be asked
-	Targets func() []Target                                   // the devices to look for (from the leases)
+	Path   string                                            // where the memory is kept ("" keeps it in memory only)
+	Window time.Duration                                     // how long after its last answer a device still counts as online (75 s when 0)
+	Every  time.Duration                                     // between rounds (20 s when 0)
+	Now    func() time.Time                                  // time.Now when nil
+	Wifi   func(ctx context.Context) (map[string]Link, bool) // the devices on Wi-Fi by MAC; false: could not be read
+	// Remote are the devices that access points elsewhere on the network have associated now (watched PeakRoute APs); nil: none are known.
+	Remote  func() map[string]Link
+	Probe   Prober          // nil: devices off Wi-Fi cannot be asked
+	Targets func() []Target // the devices to look for (from the leases)
 
 	mu      sync.Mutex
 	seen    map[string]Record
@@ -67,11 +69,23 @@ func (t *Tracker) window() time.Duration {
 	return 75 * time.Second
 }
 
+// wifi are the devices on Wi-Fi: on this router's own radios (and whether those could be read), and on the access points it watches. A device
+// on both is taken to be on the router's own, which is read now.
 func (t *Tracker) wifi(ctx context.Context) (map[string]Link, bool) {
-	if t.Wifi == nil {
-		return nil, false
+	links, known := map[string]Link{}, false
+	if t.Remote != nil {
+		for mac, l := range t.Remote() {
+			links[mac] = l
+		}
 	}
-	return t.Wifi(ctx)
+	if t.Wifi != nil {
+		own, ok := t.Wifi(ctx)
+		for mac, l := range own {
+			links[mac] = l
+		}
+		known = ok
+	}
+	return links, known
 }
 
 // Load reads what was remembered. A missing or unreadable file starts empty.

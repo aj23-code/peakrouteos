@@ -149,6 +149,12 @@ Opened from the Clients list (the name is a link; `#device/<mac>` so it can be b
   Wi-Fi device with its network, band and signal. `Locate` prefers the access point that has a device associated over any switch port, so a
   Wi-Fi device's page says *Access point: AP hall, Wi-Fi Home · 5 GHz, signal*; a device on a cable behind the access point is not seen by it
   (no forwarding table there yet).
+- **Wi-Fi behind a watched access point.** A device on an access point reaches the router by cable, so the router alone called it wired. The
+  access points' stations now count as Wi-Fi devices (`netdevices.Service.WifiClients` into `presence.Tracker.Remote`): the Clients list, the
+  device page and the presence history say *Wi-Fi*, the network and band, and the device is online while it is associated. Only a fresh
+  reading counts (the access point answered, within three rounds), so a change shows within about a minute. A device that roamed is placed on
+  the access point it joined last. The device page's *Connection* card shows the access point, network, signal, link speed and time connected;
+  a wired device shows the watched switch and port, or else only the router's own port.
 - **Not done:** uptime and the access point's name in the record (its status has neither), lldpd on the access point, an SNMP agent there.
 
 ## 3e. DNS and firewall sections as built

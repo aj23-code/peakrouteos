@@ -93,6 +93,10 @@ type Client struct {
 	SSID   string `json:"ssid,omitempty"`
 	Band   string `json:"band,omitempty"`
 	Signal *int   `json:"signal_dbm,omitempty"`
+	// An access point's reading of the link: what it receives from the device and sends to it, and how long it has been associated.
+	RxMbps           float64 `json:"rx_mbps,omitempty"`
+	TxMbps           float64 `json:"tx_mbps,omitempty"`
+	ConnectedSeconds int64   `json:"connected_seconds,omitempty"`
 }
 
 // Record is what one poll found.

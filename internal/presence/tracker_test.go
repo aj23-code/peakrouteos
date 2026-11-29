@@ -379,3 +379,41 @@ func TestAForgottenDeviceIsNoLongerRemembered(t *testing.T) {
 		t.Errorf("%s", b)
 	}
 }
+
+// A device behind a watched access point reaches the router by cable: only the access point knows it is on Wi-Fi.
+func TestADeviceOnAWatchedAccessPointIsOnWifiNotCable(t *testing.T) {
+	phone, pc := "ae:0f:a8:29:ff:21", "a8:bb:cc:00:00:02"
+	now := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
+	remote := map[string]Link{phone: {SSID: "Home", Band: "2.4 GHz"}}
+	var asked []Target
+	tr := &Tracker{
+		Now:    func() time.Time { return now },
+		Wifi:   func(context.Context) (map[string]Link, bool) { return nil, true }, // the router has no radio of its own
+		Remote: func() map[string]Link { return remote },
+		Probe: func(_ context.Context, ts []Target) (map[string]bool, error) {
+			asked = ts
+			return map[string]bool{pc: true}, nil
+		},
+		Targets: func() []Target { return []Target{{MAC: phone}, {MAC: pc}} },
+	}
+	tr.Round(context.Background())
+	if len(asked) != 1 || asked[0].MAC != pc {
+		t.Fatalf("an associated device needs no asking: %+v", asked)
+	}
+	leases := []network.ClientLease{{MACAddress: phone}, {MACAddress: pc}}
+	tr.Annotate(context.Background(), leases)
+	if l := leases[0]; l.Status != "online" || l.Connection != "wifi" || l.SSID != "Home" || l.Band != "2.4 GHz" {
+		t.Errorf("%+v", l)
+	}
+	if leases[1].Connection != "wired" {
+		t.Errorf("%+v", leases[1])
+	}
+	// gone from the access point and silent: offline, remembered as it was last seen
+	remote = nil
+	now = now.Add(10 * time.Minute)
+	leases = []network.ClientLease{{MACAddress: phone}}
+	tr.Annotate(context.Background(), leases)
+	if l := leases[0]; l.Status != "offline" || l.Connection != "wifi" || l.SSID != "Home" {
+		t.Errorf("%+v", l)
+	}
+}

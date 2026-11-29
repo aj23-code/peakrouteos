@@ -324,3 +324,41 @@ func readFile(t *testing.T, path string) string {
 	}
 	return string(b)
 }
+
+func TestOnlyFreshAccessPointReadingsSayWhoIsOnWifiAndARoamedDeviceIsWhereItJoinedLast(t *testing.T) {
+	s, f := rig(t)
+	now := clock
+	s.Now = func() time.Time { return now }
+	add := func(name, addr string) Device {
+		d := Device{Name: name, Address: addr, Kind: KindAP, Enabled: true, AP: &APAuth{Token: strings.Repeat("t", 43)}}
+		d, err := s.Store.Add(d)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return d
+	}
+	down, up := add("AP down", "192.168.1.8"), add("AP up", "192.168.1.9")
+	sw, _ := s.Store.Add(snmpDev("Switch", "192.168.1.2"))
+	mac := "a8:bb:cc:00:00:01"
+	// the device left the first access point for the second: both still list it
+	f.recs[down.ID] = Record{Clients: []Client{{MAC: mac, Port: "wlan0", SSID: "Home", Band: "5 GHz", ConnectedSeconds: 4000}}}
+	f.recs[up.ID] = Record{Clients: []Client{{MAC: mac, Port: "wlan0", SSID: "Home", Band: "2.4 GHz", ConnectedSeconds: 20}}}
+	f.recs[sw.ID] = Record{Clients: []Client{{MAC: "a8:bb:cc:00:00:02", Port: "Port 1"}}}
+	s.PollAll(context.Background())
+	if got := s.WifiClients(); len(got) != 1 || got[mac].Band != "2.4 GHz" {
+		t.Fatalf("%+v", got)
+	}
+	if loc := s.Locate(mac); loc == nil || loc.DeviceName != "AP up" {
+		t.Fatalf("%+v", loc)
+	}
+	// readings that are old, or from an access point that no longer answers, say nothing
+	now = now.Add(10 * time.Minute)
+	if got := s.WifiClients(); len(got) != 0 {
+		t.Errorf("old: %+v", got)
+	}
+	f.errs[down.ID], f.errs[up.ID] = errors.New("down"), errors.New("down")
+	s.PollAll(context.Background())
+	if got := s.WifiClients(); len(got) != 0 {
+		t.Errorf("not answering: %+v", got)
+	}
+}

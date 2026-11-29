@@ -113,48 +113,50 @@ window.DevicePage = (function () {
         const rows = [];
         if (d.status === 'online') rows.push(row('Status', 'Online now'));
         else rows.push(row('Status', d.status === 'offline' ? `Offline, last seen ${whenText(d.last_seen)}` : 'Not known (this system cannot ask)'));
+        // a watched access point or switch that has the device (docs/device-pages.md, phase 3)
+        const ap = d.edge && d.edge.kind === 'peakroute-ap' ? d.edge : null;
+        const sw = d.edge && !ap ? d.edge : null;
         if (d.connection === 'wifi') {
             rows.push(row('Connected by', 'Wi-Fi'));
-            rows.push(row('Network', escapeHtml(d.ssid || '–') + (d.band ? ' · ' + escapeHtml(d.band) : '')));
-            const w = d.wifi;
-            if (w) {
-                if (w.signal_dbm != null) rows.push(row('Signal', signalText(w.signal_dbm)));
-                if (w.channel) rows.push(row('Channel', String(w.channel)));
-                if (w.rx_mbps || w.tx_mbps) rows.push(row('Link speed', `${w.rx_mbps ? '↓ ' + Math.round(w.rx_mbps) : ''}${w.rx_mbps && w.tx_mbps ? ' · ' : ''}${w.tx_mbps ? '↑ ' + Math.round(w.tx_mbps) : ''} Mbit/s`));
-                if (w.connected_seconds) rows.push(row('Connected for', durationText(w.connected_seconds)));
-            } else if (d.status === 'online') {
-                rows.push(row('Signal', '<span class="form-hint">on an access point: its signal is not read here yet</span>'));
-            }
+            if (d.wifi) rows.push(row('Access point', 'This router'));
+            else if (ap) rows.push(row('Access point', escapeHtml(ap.device_name) + staleTag(ap)));
+            rows.push(row('Wi-Fi network', escapeHtml(d.ssid || '–') + (d.band ? ' · ' + escapeHtml(d.band) : '')));
+            const w = d.wifi || (ap && ap.client); // the router's own radio, else what the access point reads
+            if (w) rows.push(...wifiRows(w));
+            else if (d.status === 'online') rows.push(row('Signal', '<span class="form-hint">not known: add its access point under Network devices to see it</span>'));
         } else if (d.connection === 'wired') {
             rows.push(row('Connected by', 'Cable'));
-            rows.push(row(d.edge ? 'Router port' : 'Port', portText(d.attached)));
+            // a watched switch says exactly where; without one, all the router knows is which of its own ports leads there
+            if (sw) rows.push(...switchRows(sw));
+            else rows.push(row('Router port', portText(d.attached)));
         } else {
             rows.push(row('Connected by', 'Not known'));
+            if (sw) rows.push(...switchRows(sw));
         }
-        if (d.edge) rows.push(...edgeRows(d.edge, d.connection === 'wifi'));
         rows.push(row('Used through the router', `${bytesText(d.total_bytes)} since it was first counted`));
         $('dev-connection').innerHTML = rows.join('');
         renderEvents();
     }
 
-    // Where the watched switches and access points have the device (docs/device-pages.md, phase 3)
-    function edgeRows(e, wifi) {
+    const staleTag = (e) => e.stale ? ' <span class="tag tag-warn" title="That device is not answering now: this is where it last saw this one">last known</span>' : '';
+    const speedText = (m) => m >= 1000 ? `${m / 1000} Gbit/s` : `${m} Mbit/s`;
+
+    // A Wi-Fi link as the access point reads it: tx is what it sends to the device (the download), rx what it receives from it
+    function wifiRows(w) {
         const out = [];
-        const kind = e.kind === 'peakroute-ap' ? 'Access point' : 'Switch';
-        const stale = e.stale ? ' <span class="tag tag-warn" title="That device is not answering now: this is where it last saw this one">last known</span>' : '';
-        out.push(row(kind, escapeHtml(e.device_name) + stale));
-        if (e.kind === 'peakroute-ap' && wifi) {
-            const c = e.client || {};
-            if (c.ssid) out.push(row('Wi-Fi', escapeHtml(c.ssid) + (c.band ? ' · ' + escapeHtml(c.band) : '')));
-            if (c.signal_dbm != null) out.push(row('Signal at the access point', signalText(c.signal_dbm)));
-            return out;
-        }
-        let port = escapeHtml(e.port) + (e.alias ? ` <span class="form-hint">${escapeHtml(e.alias)}</span>` : '');
-        if (e.uplink) port += ` <span class="form-hint">leads on to ${escapeHtml((e.neighbour && (e.neighbour.name || e.neighbour.id)) || 'more equipment')}, which is not watched: the device is further along</span>`;
-        out.push(row('Switch port', port));
-        const link = [e.up ? 'Up' : 'Down', e.up && e.speed_mbps ? (e.speed_mbps >= 1000 ? `${e.speed_mbps / 1000} Gbit/s` : `${e.speed_mbps} Mbit/s`) : '', e.vlan ? `VLAN ${e.vlan}` : ''].filter(Boolean).join(' · ');
-        out.push(row('Port link', link));
+        if (w.signal_dbm != null) out.push(row('Signal', signalText(w.signal_dbm)));
+        if (w.channel) out.push(row('Channel', String(w.channel)));
+        const rate = [w.tx_mbps ? '↓ ' + Math.round(w.tx_mbps) : '', w.rx_mbps ? '↑ ' + Math.round(w.rx_mbps) : ''].filter(Boolean).join(' · ');
+        if (rate) out.push(row('Link speed', rate + ' Mbit/s'));
+        if (w.connected_seconds) out.push(row('Connected for', durationText(w.connected_seconds)));
         return out;
+    }
+
+    function switchRows(e) {
+        let port = escapeHtml(e.port) + (e.alias ? ` <span class="form-hint">${escapeHtml(e.alias)}</span>` : '');
+        if (e.uplink) port += ` <br><span class="form-hint">leads on to ${escapeHtml((e.neighbour && (e.neighbour.name || e.neighbour.chassis_id)) || 'more equipment')}: the device is further along</span>`;
+        const link = [e.up ? 'Up' : 'Down', e.up && e.speed_mbps ? speedText(e.speed_mbps) : '', e.vlan ? `VLAN ${e.vlan}` : ''].filter(Boolean).join(' · ');
+        return [row('Switch', escapeHtml(e.device_name) + staleTag(e)), row('Switch port', port), row('Port link', link)];
     }
 
     function eventText(e) {
