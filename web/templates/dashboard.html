@@ -7,6 +7,7 @@
   <meta name="peakroute-mode" content="{{.SystemMode}}">
   <title>{{.Product}} — Dashboard</title>
   <link rel="stylesheet" href="/static/css/style.css">
+  <script src="/static/scripts/theme.js"></script>
 </head>
 <body>
   {{/* what this device is called on the pages */}}{{$dev := "router"}}{{if eq .SystemMode "AP"}}{{$dev = "access point"}}{{end}}
@@ -16,7 +17,7 @@
     <aside class="sidebar" id="sidebar" tabindex="-1">
       <div class="sidebar-top">
         <div class="brand">
-          <div class="brand-badge">PR</div>
+          <div class="brand-badge">{{template "icon-frost"}}</div>
           <span class="brand-title">{{.Product}}</span>
           <button type="button" class="nav-close" id="nav-close" aria-label="Close menu">&times;</button>
         </div>
@@ -27,77 +28,7 @@
           </div>
           <div id="nav-empty" class="nav-empty hidden">No matches</div>
 
-          {{if eq .SystemMode "AP"}}
-          <a href="#" class="nav-item nav-top active" data-view="ap-home"><span class="banner-icon">📡</span> Overview</a>
-          <a href="#" class="nav-item nav-top" data-view="wireless"><span class="banner-icon">📶</span> Wireless</a>
-          {{else}}
-          <a href="#" class="nav-item nav-top active" data-view="overview"><span class="banner-icon">📊</span> Overview</a>
-          {{end}}
-
-          {{if eq .SystemMode "ROUTER"}}
-          <details class="nav-banner-group">
-            <summary class="nav-banner">
-              <span class="banner-title"><span class="banner-icon">🌐</span> Network</span>
-              <span class="chevron">▸</span>
-            </summary>
-            <div class="folder-content">
-              <a href="#" class="nav-item" data-view="internet">Internet</a>
-              <a href="#" class="nav-item" data-view="networks">Local Networks</a>
-              <a href="#" class="nav-item" data-view="network-physical">Ports</a>
-              <a href="#" class="nav-item" data-view="dhcp">Clients</a>
-              <a href="#" class="nav-item" data-view="wireless">Wireless</a>
-              <a href="#" class="nav-item" data-view="routes">Routes</a>
-              <a href="#" class="nav-item" data-view="netdevices">Network devices</a>
-            </div>
-          </details>
-
-          {{end}}
-
-          {{if eq .SystemMode "ROUTER"}}
-          <details class="nav-banner-group">
-            <summary class="nav-banner">
-              <span class="banner-title"><span class="banner-icon">🛡️</span> Firewall</span>
-              <span class="chevron">▸</span>
-            </summary>
-            <div class="folder-content">
-              <a href="#" class="nav-item" data-view="firewall-rules">Rules</a>
-              <a href="#" class="nav-item" data-view="firewall-forwards">Port forwarding</a>
-              <a href="#" class="nav-item" data-view="firewall-connections">Connections</a>
-              <a href="#" class="nav-item" data-view="firewall-log">Logs</a>
-            </div>
-          </details>
-
-          <details class="nav-banner-group">
-            <summary class="nav-banner">
-              <span class="banner-title"><span class="banner-icon">🔌</span> Services</span>
-              <span class="chevron">▸</span>
-            </summary>
-            <div class="folder-content">
-              <a href="#" class="nav-item" data-view="dns">DNS</a>
-              <a href="#" class="nav-item" data-view="dhcp-server">DHCP</a>
-              <a href="#" class="nav-item" data-view="vpn">VPN</a>
-              <a href="#" class="nav-item" data-view="ddns">Dynamic DNS</a>
-            </div>
-          </details>
-
-          {{end}}
-
-          <details class="nav-banner-group">
-            <summary class="nav-banner">
-              <span class="banner-title"><span class="banner-icon">⚙️</span> System</span>
-              <span class="chevron">▸</span>
-            </summary>
-            <div class="folder-content">
-              <a href="#" class="nav-item" data-view="settings">Settings</a>
-              <a href="#" class="nav-item" data-view="ap">Operation mode</a>
-              <a href="#" class="nav-item" data-view="admins">Administrators</a>
-              <a href="#" class="nav-item" data-view="certificates">Certificates</a>
-              <a href="#" class="nav-item" data-view="backup">Backup and restore</a>
-              <a href="#" class="nav-item" data-view="updates">Updates</a>
-              <a href="#" class="nav-item" data-view="logs">System logs</a>
-              <a href="#" class="nav-item" data-view="diagnostics">Diagnostics</a>
-            </div>
-          </details>
+          {{template "menu" .}}
         </nav>
       </div>
 
@@ -108,6 +39,7 @@
           <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
           <button type="submit" class="btn-logout">Logout</button>
         </form>
+        <button type="button" id="theme-toggle" class="cfg-btn theme-toggle"></button>
       </div>
     </aside>
 
@@ -138,23 +70,9 @@
         <header class="dash-header">
           <div>
             <h1>Overview</h1>
-            <p class="subtitle">Your router and network at a glance</p>
+            <p class="subtitle"><strong id="ov-host" class="ov-host"></strong>Your router and network at a glance</p>
           </div>
         </header>
-
-        <!-- The device: who it is and what it runs on -->
-        <section class="card ov-device">
-          <span class="metric-label">Device</span>
-          <strong id="hostname-val" class="ov-hostname">--</strong>
-          <dl class="ov-specs">
-            <div><dt>PeakRoute</dt><dd id="app-version-val">--</dd></div>
-            <div><dt>Uptime</dt><dd id="uptime-val">0s</dd></div>
-            <div><dt>Load average</dt><dd><span id="load-avg-val">0.00, 0.00, 0.00</span> <span class="ov-dim">1, 5 and 15 minutes</span></dd></div>
-            <div><dt>Processor</dt><dd id="cpu-model-val">--</dd></div>
-            <div><dt>Architecture</dt><dd id="arch-val">--</dd></div>
-            <div><dt>Kernel</dt><dd id="kernel-val">--</dd></div>
-          </dl>
-        </section>
 
         <!-- Internet and network at a glance -->
         <section class="ov-hero">
@@ -197,6 +115,34 @@
 
             <div id="ov-networks" class="ov-networks"></div>
           </article>
+        </section>
+
+        <!-- Top Clients by Usage -->
+        <section class="card card-nopadding ov-top">
+          <div class="card-header">
+            <div class="card-header-group">
+              <h2>Top Clients by Usage</h2>
+              <span class="card-subtitle">Active LAN leases sorted by internet use</span>
+            </div>
+            <a href="#" class="view-all-link" data-goto="dhcp">View All Clients &rarr;</a>
+          </div>
+          <div class="table-container">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>IP Address</th>
+                  <th>MAC Address</th>
+                  <th>Internet Usage</th>
+                </tr>
+              </thead>
+              <tbody id="top-clients-table-body">
+                <tr>
+                  <td colspan="4" class="table-placeholder">Loading top clients...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </section>
 
         <h2 class="ov-section-title">System resources</h2>
@@ -259,33 +205,18 @@
           </div>
         </section>
 
-
-        <!-- Top Clients by Usage -->
-        <section class="card card-nopadding">
-          <div class="card-header">
-            <div class="card-header-group">
-              <h2>Top Clients by Usage</h2>
-              <span class="card-subtitle">Active LAN leases sorted by internet use</span>
-            </div>
-            <a href="#" class="view-all-link" data-goto="dhcp">View All Clients &rarr;</a>
-          </div>
-          <div class="table-container">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>Name</th>
-                  <th>IP Address</th>
-                  <th>MAC Address</th>
-                  <th>Internet Usage</th>
-                </tr>
-              </thead>
-              <tbody id="top-clients-table-body">
-                <tr>
-                  <td colspan="4" class="table-placeholder">Loading top clients...</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+        <!-- The device: who it is and what it runs on -->
+        <section class="card ov-device">
+          <span class="metric-label">Device</span>
+          <strong id="hostname-val" class="ov-hostname">--</strong>
+          <dl class="ov-specs">
+            <div><dt>Frostline</dt><dd id="app-version-val">--</dd></div>
+            <div><dt>Uptime</dt><dd id="uptime-val">0s</dd></div>
+            <div><dt>Load average</dt><dd><span id="load-avg-val">0.00, 0.00, 0.00</span> <span class="ov-dim">1, 5 and 15 minutes</span></dd></div>
+            <div><dt>Processor</dt><dd id="cpu-model-val">--</dd></div>
+            <div><dt>Architecture</dt><dd id="arch-val">--</dd></div>
+            <div><dt>Kernel</dt><dd id="kernel-val">--</dd></div>
+          </dl>
         </section>
       </div>
 
@@ -304,16 +235,27 @@
         </div>
       </div>
 
-      <!-- View: Internet -->
+      <!-- View: Internet. One page shown as three tabs (internet.js, show): data-tab says on which of them a part is. -->
       <div id="view-internet" class="view-section hidden">
-        <header class="dash-header">
-          <div>
-            <h1>Internet</h1>
+        <header class="dash-header dash-header--stack">
+          <h1>Internet</h1>
+          <nav class="tabs" aria-label="Internet pages">{{template "pages-internet"}}</nav>
+          <div class="dash-sub">
             <p class="subtitle">How this router connects to the internet, and how healthy that connection is.</p>
           </div>
         </header>
 
-        <section class="card inet-status" aria-live="polite">
+        <div id="inet-message" class="form-message hidden" role="alert"></div>
+
+        <!-- traffic has moved to the other connection: said first on Status, as the status card under it can still read "Online" -->
+        <div class="card inet-fo-note hidden" id="inet-fo-note" data-tab="status" role="status">
+          <span id="inet-fo-note-text" class="inet-bad"></span>
+          <a href="#internet/connection" class="view-all-link" data-view="internet">Connection &rarr;</a>
+        </div>
+
+        <div class="time-picker line-picker hidden" id="inet-which" data-tab="status connection" role="group" aria-label="Which internet connection"></div>
+
+        <section class="card inet-status" data-tab="status" aria-live="polite">
           <div class="inet-state">
             <span id="inet-dot" class="inet-dot inet-dot--unknown" aria-hidden="true"></span>
             <div>
@@ -334,7 +276,30 @@
           </dl>
         </section>
 
-        <section class="card inet-usage" aria-label="Traffic on the internet port">
+        <section class="traffic-interface-card inet-chart-card" data-tab="status">
+          <div class="traffic-card-header">
+            <div class="traffic-card-meta">
+              <span class="traffic-badge wan">Latency</span>
+              <span id="inet-chart-note" class="form-hint">Round trip time to your upstream DNS server and your gateway</span>
+            </div>
+            <div class="traffic-time-picker time-picker" id="inet-picker">
+              <button class="time-btn" data-range="5m">5m</button>
+              <button class="time-btn active" data-range="1h">1h</button>
+              <button class="time-btn" data-range="24h">24h</button>
+              <button class="time-btn" data-range="30d">30d</button>
+            </div>
+          </div>
+          <div class="traffic-chart-container">
+            <canvas id="inet-canvas" class="traffic-canvas" role="img" aria-label="Latency to the upstream DNS server and the gateway over time"></canvas>
+          </div>
+          <div class="inet-legend">
+            <span><i class="inet-key inet-key--avg"></i>DNS server</span>
+            <span id="inet-gw-key"><i class="inet-key inet-key--gw"></i>Gateway</span>
+            <span><i class="inet-key inet-key--loss"></i>Lost packets</span>
+          </div>
+        </section>
+
+        <section class="card inet-usage" data-tab="status" aria-label="Traffic on the internet port">
           <div class="net-card-head">
             <h2>Usage</h2>
             <span class="form-hint">Traffic on <span id="inet-usage-port" class="chip">&ndash;</span></span>
@@ -349,14 +314,26 @@
           <p id="inet-usage-note" class="form-hint hidden"></p>
         </section>
 
-        <div id="inet-message" class="form-message hidden" role="alert"></div>
+        <section class="card inet-outages" id="inet-outages-card" data-tab="status">
+          <div class="net-card-head">
+            <h2>Outages</h2>
+            <span class="form-hint">When the upstream DNS server could not be reached, last 30 days</span>
+          </div>
+          <p id="inet-outages-empty" class="form-hint">Collecting data&hellip;</p>
+          <div class="table-container hidden" id="inet-outages-table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Started</th><th>Length</th><th></th></tr></thead>
+              <tbody id="inet-outages-body"></tbody>
+            </table>
+          </div>
+          <p id="inet-outages-more" class="form-hint hidden"></p>
+        </section>
 
-        <section class="card" id="inet-card">
+        <section class="card" id="inet-card" data-tab="connection">
           <div class="net-card-head">
             <h2 id="inet-card-title">Connection</h2>
             <span id="inet-draft" class="tag tag-draft hidden">Draft</span>
           </div>
-          <div class="time-picker hidden" id="inet-which" role="group" aria-label="Which internet connection"></div>
           <p class="form-hint" id="inet-wan2-hint">A second internet connection is added on the Ports page: give a port the role &ldquo;Second internet (WAN 2)&rdquo; (<a href="#" data-goto="network-physical">Ports</a>).</p>
           <label class="check hidden" id="inet-preferred-row"><input type="checkbox" id="inet-preferred"> Prefer this connection<span class="form-hint" id="inet-preferred-hint">With two connections, the traffic uses the preferred one and the other is the way back when it is not available (a second route with a higher cost).</span></label>
 
@@ -490,7 +467,7 @@
           </div>
         </section>
 
-        <section class="card hidden" id="inet-failover-card">
+        <section class="card hidden" id="inet-failover-card" data-tab="connection">
           <div class="net-card-head">
             <h2>Two connections</h2>
             <span id="inet-fo-draft" class="tag tag-draft hidden">Draft</span>
@@ -539,45 +516,7 @@
           <ul id="inet-fo-events" class="inet-targets"></ul>
         </section>
 
-        <section class="traffic-interface-card inet-chart-card">
-          <div class="traffic-card-header">
-            <div class="traffic-card-meta">
-              <span class="traffic-badge wan">LATENCY</span>
-              <span id="inet-chart-note" class="form-hint">Round trip time to your upstream DNS server and your gateway</span>
-            </div>
-            <div class="traffic-time-picker time-picker" id="inet-picker">
-              <button class="time-btn" data-range="5m">5m</button>
-              <button class="time-btn active" data-range="1h">1h</button>
-              <button class="time-btn" data-range="24h">24h</button>
-              <button class="time-btn" data-range="30d">30d</button>
-            </div>
-          </div>
-          <div class="traffic-chart-container">
-            <canvas id="inet-canvas" class="traffic-canvas" role="img" aria-label="Latency to the upstream DNS server and the gateway over time"></canvas>
-          </div>
-          <div class="inet-legend">
-            <span><i class="inet-key inet-key--avg"></i>DNS server</span>
-            <span id="inet-gw-key"><i class="inet-key inet-key--gw"></i>Gateway</span>
-            <span><i class="inet-key inet-key--loss"></i>Lost packets</span>
-          </div>
-        </section>
-
-        <section class="card inet-outages" id="inet-outages-card">
-          <div class="net-card-head">
-            <h2>Outages</h2>
-            <span class="form-hint">When the upstream DNS server could not be reached, last 30 days</span>
-          </div>
-          <p id="inet-outages-empty" class="form-hint">Collecting data&hellip;</p>
-          <div class="table-container hidden" id="inet-outages-table-wrap">
-            <table class="data-table">
-              <thead><tr><th>Started</th><th>Length</th><th></th></tr></thead>
-              <tbody id="inet-outages-body"></tbody>
-            </table>
-          </div>
-          <p id="inet-outages-more" class="form-hint hidden"></p>
-        </section>
-
-        <div id="sqm-card"></div>
+        <div id="sqm-card" data-tab="queue"></div>
       </div>
 
       <!-- View: Wireless -->
@@ -600,13 +539,16 @@
           <div id="wifi-notes"></div>
 
           <details class="card wifi-section" id="wifi-sec-ap">
-            <summary><span class="wifi-section-title">Wi-Fi networks: wireless router or access point</span><span class="form-hint wifi-section-sum" id="wifi-sec-ap-sum"></span></summary>
+            <summary><span class="wifi-section-title">Wi-Fi networks</span><span class="form-hint wifi-section-sum" id="wifi-sec-ap-sum"></span></summary>
             <div class="wifi-section-body">
-              <p class="wifi-explain"><strong>The usual indoor Wi-Fi.</strong> This device hosts Wi-Fi networks that phones, laptops and other devices join, like the wireless router or access point in a home, office or shop. {{if eq .SystemMode "AP"}}Each Wi-Fi network has a name and a password, and its devices are on the same network as the cable ports, or on a tagged network (a VLAN ID) of their own.{{else}}Each Wi-Fi network has a name and a password, and belongs to one of your Local Networks (so a Guest network can have its own Wi-Fi). This works the same whether the device is a router or only an access point (System, Operation mode).{{end}}</p>
-              <ol class="wifi-steps">
-                <li><strong>Switch on an adapter</strong> for a band below (2.4 GHz reaches further, 5 GHz is faster).</li>
-                <li><strong>Add a Wi-Fi network:</strong> its name, password and {{if eq .SystemMode "AP"}}a VLAN ID if it has one{{else}}the Local Network it joins{{end}}.</li>
-              </ol>
+              <details class="fold-how">
+                <summary>How this works</summary>
+                <p class="wifi-explain"><strong>The usual indoor Wi-Fi.</strong> This device hosts Wi-Fi networks that phones, laptops and other devices join, like the wireless router or access point in a home, office or shop. {{if eq .SystemMode "AP"}}Each Wi-Fi network has a name and a password, and its devices are on the same network as the cable ports, or on a tagged network (a VLAN ID) of their own.{{else}}Each Wi-Fi network has a name and a password, and belongs to one of your Local Networks (so a Guest network can have its own Wi-Fi). This works the same whether the device is a router or only an access point (System, Operation mode).{{end}}</p>
+                <ol class="wifi-steps">
+                  <li><strong>Switch on an adapter</strong> for a band below (2.4 GHz reaches further, 5 GHz is faster).</li>
+                  <li><strong>Add a Wi-Fi network:</strong> its name, password and {{if eq .SystemMode "AP"}}a VLAN ID if it has one{{else}}the Local Network it joins{{end}}.</li>
+                </ol>
+              </details>
               <div id="wifi-ssids"></div>
               <h3 class="form-section">Adapters that host Wi-Fi</h3>
               <div id="wifi-aps"></div>
@@ -616,18 +558,21 @@
           <details class="card wifi-section" id="wifi-sec-link">
             <summary><span class="wifi-section-title">Point-to-point links{{if eq .SystemMode "AP"}} and extending Wi-Fi{{else}} and wireless uplink{{end}}</span><span class="form-hint wifi-section-sum" id="wifi-sec-link-sum"></span></summary>
             <div class="wifi-section-body">
-              <p class="wifi-explain"><strong>For radios that link places together, or use someone else's Wi-Fi.</strong> Outdoor point-to-point radios (the kind mounted on a building to reach another one) work in pairs: one end <em>hosts</em> the link and the other end <em>joins</em> it as a client. Here an adapter can be that client end. You do not need this for ordinary Wi-Fi at home.</p>
-              <ul class="wifi-uses">
-                <li><strong>Link two buildings or sites.</strong> At the near end, turn on <em>Accept point-to-point links</em> on a Wi-Fi network (in the section above, under that network's Point-to-point link). At the far end, set an adapter here as a client and choose <em>A link into a local network</em>. Both ends are then one network, and devices keep their own addresses.</li>
-                <li><strong>Wireless extender.</strong> {{if eq .SystemMode "AP"}}Link this access point{{else}}Set the device to access point mode (System, Operation mode) and link it{{end}} to the main Wi-Fi here: it repeats that network where the cable does not reach.</li>
-                {{if eq .SystemMode "ROUTER"}}<li><strong>Wireless internet connection.</strong> Join a hotel, café or neighbour's Wi-Fi and choose <em>The internet connection</em>: the adapter becomes the internet port and the router shares it.</li>{{end}}
-              </ul>
+              <details class="fold-how">
+                <summary>How this works</summary>
+                <p class="wifi-explain"><strong>For radios that link places together, or use someone else's Wi-Fi.</strong> Outdoor point-to-point radios (the kind mounted on a building to reach another one) work in pairs: one end <em>hosts</em> the link and the other end <em>joins</em> it as a client. Here an adapter can be that client end. You do not need this for ordinary Wi-Fi at home.</p>
+                <ul class="wifi-uses">
+                  <li><strong>Link two buildings or sites.</strong> At the near end, turn on <em>Accept point-to-point links</em> on a Wi-Fi network (in the section above, under that network's Point-to-point link). At the far end, set an adapter here as a client and choose <em>A link into a local network</em>. Both ends are then one network, and devices keep their own addresses.</li>
+                  <li><strong>Wireless extender.</strong> {{if eq .SystemMode "AP"}}Link this access point{{else}}Set the device to access point mode (System, Operation mode) and link it{{end}} to the main Wi-Fi here: it repeats that network where the cable does not reach.</li>
+                  {{if eq .SystemMode "ROUTER"}}<li><strong>Wireless internet connection.</strong> Join a hotel, café or neighbour's Wi-Fi and choose <em>The internet connection</em>: the adapter becomes the internet port and the router shares it.</li>{{end}}
+                </ul>
+              </details>
               <div id="wifi-links"></div>
             </div>
           </details>
 
           <details class="card wifi-section" id="wifi-sec-adapters">
-            <summary><span class="wifi-section-title">Adapters in this device</span><span class="form-hint wifi-section-sum" id="wifi-sec-adapters-sum"></span></summary>
+            <summary><span class="wifi-section-title">Adapters</span><span class="form-hint wifi-section-sum" id="wifi-sec-adapters-sum"></span></summary>
             <div class="wifi-section-body"><div id="wifi-adapters" class="wifi-adapters"></div></div>
           </details>
         </div>
@@ -635,9 +580,10 @@
 
       <!-- View: Routes -->
       <div id="view-routes" class="view-section hidden">
-        <header class="dash-header">
-          <div>
-            <h1>Routes</h1>
+        <header class="dash-header dash-header--stack">
+          <h1>Networks</h1>
+          <nav class="tabs" aria-label="Networks pages">{{template "pages-networks"}}</nav>
+          <div class="dash-sub">
             <p class="subtitle">Send traffic for another network through a router on your network. Changes are saved as a draft until you commit them.</p>
           </div>
         </header>
@@ -681,12 +627,13 @@
 
       <!-- View: Physical Devices -->
       <div id="view-network-physical" class="view-section hidden">
-        <header class="dash-header">
-          <div>
-            <h1>Ports</h1>
+        <header class="dash-header dash-header--stack">
+          <h1>Networks</h1>
+          <nav class="tabs" aria-label="Networks pages">{{template "pages-networks"}}</nav>
+          <div class="dash-sub">
             <p class="subtitle">Choose which port connects to the internet (WAN) and which belong to your LAN. Changes are saved as a draft until you commit them.</p>
+            <span class="dash-header-actions"><a href="#" class="view-all-link" data-goto="traffic">Traffic history &rarr;</a> <button type="button" id="ports-refresh" class="cfg-btn">Refresh</button></span>
           </div>
-          <span class="dash-header-actions"><a href="#" class="view-all-link" data-goto="traffic">Traffic history &rarr;</a> <button type="button" id="ports-refresh" class="cfg-btn">Refresh</button></span>
         </header>
 
         <div id="ports-message" class="form-message hidden" role="alert"></div>
@@ -744,15 +691,16 @@
 
       <!-- View: Local Networks -->
       <div id="view-networks" class="view-section hidden">
-        <header class="dash-header">
-          <div>
-            <h1>Local Networks</h1>
+        <header class="dash-header dash-header--stack">
+          <h1>Networks</h1>
+          <nav class="tabs" aria-label="Networks pages">{{template "pages-networks"}}</nav>
+          <div class="dash-sub">
             <p class="subtitle">Each network has its own address, DHCP server and rules about what it can reach. Changes are saved as a draft until you commit them.</p>
-          </div>
-          <div class="net-toolbar">
-            <label class="net-picker"><span class="form-hint">Network</span>
-              <select id="net-select" class="role-select" aria-label="Choose a network"></select></label>
-            <button type="button" id="net-add" class="cfg-btn">Add network</button>
+            <div class="net-toolbar">
+              <label class="net-picker"><span class="form-hint">Network</span>
+                <select id="net-select" class="role-select" aria-label="Choose a network"></select></label>
+              <button type="button" id="net-add" class="cfg-btn">Add network</button>
+            </div>
           </div>
         </header>
 
@@ -763,24 +711,30 @@
 
       <!-- View: DHCP -->
       <div id="view-dhcp-server" class="view-section hidden">
-        <header class="dash-header">
-          <div>
-            <h1>DHCP</h1>
-            <p class="subtitle">The server that gives addresses to the devices on each network. The devices that have one are on the <a href="#" data-goto="dhcp">Clients</a> page. Changes are saved as a draft until you commit them.</p>
+        <header class="dash-header dash-header--stack">
+          <h1>Clients</h1>
+          <nav class="tabs" aria-label="Clients pages">{{template "pages-clients"}}</nav>
+          <div class="dash-sub">
+            <p class="subtitle">The server that gives addresses to the devices on each network. The devices that have one are on the <a href="#" data-goto="dhcp">Devices</a> tab. Changes are saved as a draft until you commit them.</p>
           </div>
         </header>
 
-        <div id="dhcpsrv-message" class="form-message hidden" role="alert"></div>
-        <div id="dhcpsrv-list" class="net-list"></div>
+        <!-- kept in sight at the foot of the window (style.css): the button pressed can be far down the page -->
+        <div id="dhcpsrv-message" class="form-message form-message--float hidden" role="alert"></div>
         <div id="dhcpsrv-reserved" class="net-list"></div>
+        <details class="fold" id="dhcpsrv-ranges">
+          <summary>Address ranges (also under Networks)</summary>
+          <div id="dhcpsrv-list" class="net-list"></div>
+        </details>
         <datalist id="dhcpsrv-lease-options"><option value="30m"><option value="1h"><option value="6h"><option value="12h"><option value="1d"><option value="7d"></datalist>
       </div>
 
       <!-- View: Settings -->
       <div id="view-settings" class="view-section hidden">
-        <header class="dash-header">
-          <div>
-            <h1>Settings</h1>
+        <header class="dash-header dash-header--stack">
+          <h1>System</h1>
+          <nav class="tabs" aria-label="System pages">{{template "pages-system" .}}</nav>
+          <div class="dash-sub">
             <p class="subtitle">Choices that apply to the whole {{$dev}}. Changes are saved as a draft until you commit them.</p>
           </div>
         </header>
@@ -791,15 +745,16 @@
 
       <!-- View: Firewall rules -->
       <div id="view-firewall-rules" class="view-section hidden">
-        <header class="dash-header">
-          <div>
-            <h1>Firewall rules</h1>
+        <header class="dash-header dash-header--stack">
+          <h1>Firewall</h1>
+          <nav class="tabs" aria-label="Firewall pages">{{template "pages-firewall"}}</nav>
+          <div class="dash-sub">
             <p class="subtitle">Rules for traffic coming from each network, checked top to bottom: the first one that matches decides. Changes are saved as a draft until you commit them.</p>
-          </div>
-          <div class="net-toolbar">
-            <label class="net-picker"><span class="form-hint">Traffic coming from</span>
-              <select id="fw-tab" class="role-select" aria-label="Choose where the traffic comes from"></select></label>
-            <button type="button" id="fw-add" class="cfg-btn">Add rule</button>
+            <div class="net-toolbar">
+              <label class="net-picker"><span class="form-hint">Traffic coming from</span>
+                <select id="fw-tab" class="role-select" aria-label="Choose where the traffic comes from"></select></label>
+              <button type="button" id="fw-add" class="cfg-btn">Add rule</button>
+            </div>
           </div>
         </header>
 
@@ -810,13 +765,14 @@
 
       <!-- View: Port forwarding -->
       <div id="view-firewall-forwards" class="view-section hidden">
-        <header class="dash-header">
-          <div>
-            <h1>Port forwarding</h1>
+        <header class="dash-header dash-header--stack">
+          <h1>Firewall</h1>
+          <nav class="tabs" aria-label="Firewall pages">{{template "pages-firewall"}}</nav>
+          <div class="dash-sub">
             <p class="subtitle">Send connections that arrive from the internet on one of this router's ports to a device inside. Changes are saved as a draft until you commit them.</p>
-          </div>
-          <div class="net-toolbar">
-            <button type="button" id="pf-add" class="cfg-btn">Add port forward</button>
+            <div class="net-toolbar">
+              <button type="button" id="pf-add" class="cfg-btn">Add port forward</button>
+            </div>
           </div>
         </header>
 
@@ -827,19 +783,20 @@
 
       <!-- View: Firewall connections -->
       <div id="view-firewall-connections" class="view-section hidden">
-        <header class="dash-header">
-          <div>
-            <h1>Connections</h1>
+        <header class="dash-header dash-header--stack">
+          <h1>Firewall</h1>
+          <nav class="tabs" aria-label="Firewall pages">{{template "pages-firewall"}}</nav>
+          <div class="dash-sub">
             <p class="subtitle">What is passing through the router right now: who is talking to whom, and what the router translated on the way.</p>
-          </div>
-          <div class="net-toolbar">
-            <label class="net-picker"><span class="form-hint">Search</span>
-              <input type="text" id="cx-filter" class="role-select" placeholder="address, port, name or state" autocomplete="off" spellcheck="false" aria-label="Search the connections"></label>
-            <label class="net-picker"><span class="form-hint">Protocol</span>
-              <select id="cx-proto" class="role-select" aria-label="Show one protocol">
-                <option value="">All</option><option value="tcp">TCP</option><option value="udp">UDP</option><option value="icmp">ICMP</option><option value="other">Other</option>
-              </select></label>
-            <button type="button" id="cx-pause" class="cfg-btn" aria-pressed="false">Pause</button>
+            <div class="net-toolbar">
+              <label class="net-picker"><span class="form-hint">Search</span>
+                <input type="text" id="cx-filter" class="role-select" placeholder="address, port, name or state" autocomplete="off" spellcheck="false" aria-label="Search the connections"></label>
+              <label class="net-picker"><span class="form-hint">Protocol</span>
+                <select id="cx-proto" class="role-select" aria-label="Show one protocol">
+                  <option value="">All</option><option value="tcp">TCP</option><option value="udp">UDP</option><option value="icmp">ICMP</option><option value="other">Other</option>
+                </select></label>
+              <button type="button" id="cx-pause" class="cfg-btn" aria-pressed="false">Pause</button>
+            </div>
           </div>
         </header>
 
@@ -858,9 +815,10 @@
 
       <!-- View: Administrators -->
       <div id="view-admins" class="view-section hidden">
-        <header class="dash-header">
-          <div>
-            <h1>Administrators</h1>
+        <header class="dash-header dash-header--stack">
+          <h1>System</h1>
+          <nav class="tabs" aria-label="System pages">{{template "pages-system" .}}</nav>
+          <div class="dash-sub">
             <p class="subtitle">Who can sign in to this {{$dev}}&rsquo;s web interface, with what role. Unlike most pages, changes here take effect at once: they are not part of the draft you commit.</p>
           </div>
         </header>
@@ -871,9 +829,10 @@
 
       <!-- View: Firewall log -->
       <div id="view-firewall-log" class="view-section hidden">
-        <header class="dash-header">
-          <div>
-            <h1>Firewall logs</h1>
+        <header class="dash-header dash-header--stack">
+          <h1>Firewall</h1>
+          <nav class="tabs" aria-label="Firewall pages">{{template "pages-firewall"}}</nav>
+          <div class="dash-sub">
             <p class="subtitle">The traffic that rules with <em>Log matching traffic</em> switched on matched, newest first. Turn logging on for a rule on the <a href="#" data-goto="firewall-rules">Rules</a> page.</p>
           </div>
         </header>
@@ -911,9 +870,10 @@
 
       <!-- View: DNS -->
       <div id="view-dns" class="view-section hidden">
-        <header class="dash-header">
-          <div>
-            <h1>DNS</h1>
+        <header class="dash-header dash-header--stack">
+          <h1>Networks</h1>
+          <nav class="tabs" aria-label="Networks pages">{{template "pages-networks"}}</nav>
+          <div class="dash-sub">
             <p class="subtitle">Where the router looks names up, and what the devices on each network are told to use. Changes are saved as a draft until you commit them. To check what the router answers, use the DNS lookup under <a href="#" data-goto="diagnostics">Diagnostics</a>.</p>
           </div>
         </header>
@@ -924,9 +884,10 @@
 
       <!-- View: Backup and restore -->
       <div id="view-backup" class="view-section hidden">
-        <header class="dash-header">
-          <div>
-            <h1>Backup and restore</h1>
+        <header class="dash-header dash-header--stack">
+          <h1>System</h1>
+          <nav class="tabs" aria-label="System pages">{{template "pages-system" .}}</nav>
+          <div class="dash-sub">
             <p class="subtitle">One encrypted file with everything needed to set this {{$dev}} up again, and a way to put it back. Restoring shows what is in the file first and puts the settings in the draft.</p>
           </div>
         </header>
@@ -937,9 +898,10 @@
 
       <!-- View: Updates -->
       <div id="view-updates" class="view-section hidden">
-        <header class="dash-header">
-          <div>
-            <h1>Updates</h1>
+        <header class="dash-header dash-header--stack">
+          <h1>System</h1>
+          <nav class="tabs" aria-label="System pages">{{template "pages-system" .}}</nav>
+          <div class="dash-sub">
             <p class="subtitle">The version this {{$dev}} runs, and how to change it. A new version is written beside the one that runs, started once on trial, and only kept when you say so: until then the old one is one restart away.</p>
           </div>
         </header>
@@ -949,9 +911,10 @@
 
       <!-- View: Certificates -->
       <div id="view-certificates" class="view-section hidden">
-        <header class="dash-header">
-          <div>
-            <h1>Certificates</h1>
+        <header class="dash-header dash-header--stack">
+          <h1>System</h1>
+          <nav class="tabs" aria-label="System pages">{{template "pages-system" .}}</nav>
+          <div class="dash-sub">
             <p class="subtitle">The certificate of this {{$dev}}'s web interface{{if .APOnly}} and how to make your computers and phones trust it.{{else}}, how to make your computers and phones trust it, and the certificates of the VPN.{{end}} Certificates apply at once; they are not part of the draft.</p>
           </div>
         </header>
@@ -975,9 +938,10 @@
 
       <!-- View: Network devices (switches read over SNMP) -->
       <div id="view-netdevices" class="view-section hidden">
-        <header class="dash-header">
-          <div>
-            <h1>Network devices</h1>
+        <header class="dash-header dash-header--stack">
+          <h1>Networks</h1>
+          <nav class="tabs" aria-label="Networks pages">{{template "pages-networks"}}</nav>
+          <div class="dash-sub">
             <p class="subtitle">Switches the router reads over SNMP, to show which port each device is plugged into. Changes here take effect at once.</p>
           </div>
         </header>
@@ -988,9 +952,10 @@
 
       <!-- View: Dynamic DNS -->
       <div id="view-ddns" class="view-section hidden">
-        <header class="dash-header">
-          <div>
-            <h1>Dynamic DNS</h1>
+        <header class="dash-header dash-header--stack">
+          <h1>Internet</h1>
+          <nav class="tabs" aria-label="Internet pages">{{template "pages-internet"}}</nav>
+          <div class="dash-sub">
             <p class="subtitle">Keep a name pointed at this router even when the provider changes its address. Changes are saved as a draft until you commit them.</p>
           </div>
         </header>
@@ -1012,9 +977,10 @@
 
       <!-- View: Operation mode -->
       <div id="view-ap" class="view-section hidden">
-        <header class="dash-header">
-          <div>
-            <h1>Operation mode</h1>
+        <header class="dash-header dash-header--stack">
+          {{if eq .SystemMode "AP"}}<h1>Operation mode</h1>{{else}}<h1>System</h1>
+          <nav class="tabs" aria-label="System pages">{{template "pages-system" .}}</nav>{{end}}
+          <div class="dash-sub">
             <p class="subtitle">{{if .APOnly}}What this device is, and how it joins the network that another router runs.{{else}}Whether this device is a router or an access point on a network that another router runs.{{end}} Changes are saved as a draft until you commit them.</p>
           </div>
         </header>
@@ -1025,9 +991,10 @@
 
       <!-- View: Diagnostics -->
       <div id="view-diagnostics" class="view-section hidden">
-        <header class="dash-header">
-          <div>
-            <h1>Diagnostics</h1>
+        <header class="dash-header dash-header--stack">
+          <h1>Diagnostics</h1>
+          <nav class="tabs" aria-label="Diagnostics pages">{{template "pages-diagnostics"}}</nav>
+          <div class="dash-sub">
             <p class="subtitle">Small tools for finding out why something does not work. They look; they change nothing.</p>
           </div>
         </header>
@@ -1037,13 +1004,14 @@
 
       <!-- View: System Logs -->
       <div id="view-logs" class="view-section hidden">
-        <header class="dash-header">
-          <div>
-            <h1>System logs</h1>
-            <p class="subtitle">What the system itself is saying: its services, the kernel and the PeakRoute daemon (the systemd journal), live.{{if eq .SystemMode "ROUTER"}} The traffic your firewall rules matched is on <a href="#" data-goto="firewall-log">Firewall, Logs</a>.{{end}}</p>
-          </div>
-          <div class="status-badge">
-            <span class="status-dot"></span> Live Tail
+        <header class="dash-header dash-header--stack">
+          <h1>Diagnostics</h1>
+          <nav class="tabs" aria-label="Diagnostics pages">{{template "pages-diagnostics"}}</nav>
+          <div class="dash-sub">
+            <p class="subtitle">What the system itself is saying: its services, the kernel and the Frostline daemon (the systemd journal), live.{{if eq .SystemMode "ROUTER"}} The traffic your firewall rules matched is on <a href="#" data-goto="firewall-log">Firewall, Logs</a>.{{end}}</p>
+            <div class="status-badge">
+              <span class="status-dot"></span> Live Tail
+            </div>
           </div>
         </header>
 
@@ -1060,7 +1028,7 @@
         </section>
       </div>
 
-      <!-- View: DHCP & Clients (Dedicated Subpage) -->
+      <!-- View: a device's page -->
       <div id="view-device" class="view-section hidden">
         <header class="dash-header">
           <div>
@@ -1086,7 +1054,7 @@
         <section class="traffic-interface-card inet-chart-card">
           <div class="traffic-card-header">
             <div class="traffic-card-meta">
-              <span class="traffic-badge wan">USAGE</span>
+              <span class="traffic-badge wan">Usage</span>
               <span class="form-hint">What this device sent and received through the router</span>
             </div>
             <div class="traffic-time-picker time-picker" id="dev-picker">
@@ -1134,11 +1102,13 @@
         </section>
       </div>
 
+      <!-- View: Clients -->
       <div id="view-dhcp" class="view-section hidden">
-        <header class="dash-header">
-          <div>
-            <h1>Clients</h1>
-            <p class="subtitle">Every device the router can see on your networks, with the address it was given or set itself. The server that gives addresses is on the <a href="#" data-goto="dhcp-server">DHCP</a> page.</p>
+        <header class="dash-header dash-header--stack">
+          <h1>Clients</h1>
+          <nav class="tabs" aria-label="Clients pages">{{template "pages-clients"}}</nav>
+          <div class="dash-sub">
+            <p class="subtitle">Every device the router can see on your networks, with the address it was given or set itself. The server that gives addresses is on the <a href="#" data-goto="dhcp-server">DHCP</a> tab.</p>
           </div>
         </header>
 
@@ -1151,22 +1121,23 @@
               <select id="lease-network" class="role-select" aria-label="Show the devices of one network"><option value="">All networks</option></select></label>
           </div>
           <div class="table-container">
-            <table class="data-table">
+            <!-- the roles keep it a table to a screen reader where the stylesheet arranges a row as a block -->
+            <table class="data-table clients-table" role="table">
               <thead>
-                <tr>
-                  <th>Status</th>
-                  <th>Name</th>
-                  <th>IP Address</th>
-                  <th>MAC Address</th>
-                  <th>Connection</th>
-                  <th>Lease Expiry</th>
-                  <th>Internet Usage</th>
-                  <th aria-label="Remove"></th>
+                <tr role="row">
+                  <th role="columnheader" class="c-status">Status</th>
+                  <th role="columnheader" class="c-name">Name</th>
+                  <th role="columnheader" class="c-ip">IP Address</th>
+                  <th role="columnheader" class="c-mac">MAC Address</th>
+                  <th role="columnheader" class="c-conn">Connection</th>
+                  <th role="columnheader" class="c-lease">Lease Expiry</th>
+                  <th role="columnheader" class="c-usage">Internet Usage</th>
+                  <th role="columnheader" class="c-remove" aria-label="Remove"></th>
                 </tr>
               </thead>
-              <tbody id="all-clients-table-body">
-                <tr>
-                  <td colspan="8" class="table-placeholder">Loading client leases...</td>
+              <tbody id="all-clients-table-body" role="rowgroup">
+                <tr role="row">
+                  <td role="cell" colspan="8" class="table-placeholder">Loading client leases...</td>
                 </tr>
               </tbody>
             </table>

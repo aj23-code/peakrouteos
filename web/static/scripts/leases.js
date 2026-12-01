@@ -10,20 +10,27 @@ window.DHCPModule = (function () {
     let lastLeases = [];      // what the table shows now, for the Reserve links
     let shownNetworks = '';   // the options in the filter now (rebuilt only when they change, or an open list would close every poll)
 
-    // How the device is attached, as an icon: Wi-Fi, or an Ethernet plug, and the local network it is on (LAN, IoT, Guest...) beside it. The details (Wi-Fi name and band) are in
-    // the tooltip and the accessible name; a dash means the Wi-Fi side could not be read, so a cable is not assumed.
-    const ICON_WIFI = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8.8a15 15 0 0 1 20 0"/><path d="M5.5 12.4a10 10 0 0 1 13 0"/><path d="M9 16a5 5 0 0 1 6 0"/><circle cx="12" cy="19.5" r="0.9" fill="currentColor"/></svg>';
-    const ICON_ETHERNET = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v9a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3z"/><path d="M10 15v3h4v-3"/><path d="M12 18v3"/><path d="M9.5 3v4M12 3v4M14.5 3v4"/></svg>';
+    // How the device is attached: an icon (Wi-Fi, or an Ethernet plug) with the Wi-Fi name and band, or "Wired", beside it; the local
+    // network it is on (LAN, IoT, Guest...) follows. A dash means the Wi-Fi side could not be read, so a cable is not assumed.
+    const ICON_WIFI = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8.8a15 15 0 0 1 20 0"/><path d="M5.5 12.4a10 10 0 0 1 13 0"/><path d="M9 16a5 5 0 0 1 6 0"/><circle cx="12" cy="19.5" r="0.9" fill="currentColor"/></svg>';
+    const ICON_ETHERNET = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v9a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3z"/><path d="M10 15v3h4v-3"/><path d="M12 18v3"/><path d="M9.5 3v4M12 3v4M14.5 3v4"/></svg>';
 
     function connectionHtml(c) {
+        const html = (cls, icon, label, text) => `<span class="conn${cls}" title="${escapeHtml(label)}"><span class="conn-icon">${icon}</span><span class="conn-text">${text}</span></span>`;
         if (c.connection === 'wifi') {
-            const label = ['Wi-Fi', c.ssid, c.band].filter(Boolean).join(' \u00b7 ');
-            return `<span class="conn-icon conn-icon--wifi" role="img" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}">${ICON_WIFI}</span>`;
+            const where = [c.ssid, c.band].filter(Boolean);
+            // the words "Wi-Fi" are the icon to the eye
+            const text = where.length ? `<span class="sr-only">Wi-Fi </span>${where.map(escapeHtml).join('<br>')}` : 'Wi-Fi';
+            return html(' conn--wifi', ICON_WIFI, ['Wi-Fi', ...where].join(' \u00b7 '), text);
         }
-        if (c.connection === 'wired') {
-            return `<span class="conn-icon" role="img" aria-label="Wired" title="Wired">${ICON_ETHERNET}</span>`;
-        }
+        if (c.connection === 'wired') return html('', ICON_ETHERNET, 'Wired', 'Wired');
         return '<span class="form-hint" title="The Wi-Fi side could not be read" aria-label="Unknown">\u2013</span>';
+    }
+
+    // the time left on the lease; where the table has no room for the column's heading, the cell says what the time is
+    function leaseHtml(c) {
+        const text = escapeHtml(c.expiry_text);
+        return c.static || c.expiry_text === 'Static' ? text : `<span class="lease-label">Lease </span>${text}`;
     }
 
     // The first cell: the nickname (or the name the device gives itself), a pencil to change it, and while it is being changed an input.
@@ -31,7 +38,7 @@ window.DHCPModule = (function () {
     function nameCell(c) {
         const mac = escapeHtml(c.mac_address);
         if (editingMac === c.mac_address) {
-            return `<td><div class="client-name-edit">
+            return `<td role="cell" class="c-name"><div class="client-name-edit">
                 <input type="text" class="client-name-input" data-name-input="${mac}" value="${escapeHtml(c.nickname || '')}" placeholder="${escapeHtml(c.hostname && c.hostname !== 'Unknown Device' ? c.hostname : 'Name this device')}" maxlength="40" autocomplete="off" spellcheck="false" aria-label="Nickname">
                 <a href="#" class="view-all-link" data-name-save="${mac}">Save</a> <a href="#" class="view-all-link" data-name-cancel="${mac}">Cancel</a></div></td>`;
         }
@@ -46,7 +53,7 @@ window.DHCPModule = (function () {
         if (c.block_change === 'added') main += ' <span class="tag tag-draft">Block in draft</span>';
         else if (c.block_change === 'removed') main += ' <span class="tag tag-draft">Unblock in draft</span>';
         else if (c.blocked) main += ' <span class="tag tag-warn">Blocked</span>';
-        return `<td>${main} <button type="button" class="client-rename" data-rename="${mac}" title="${c.nickname ? 'Change the nickname' : 'Give this device a nickname'}" aria-label="Rename ${label}">&#9998;</button></td>`;
+        return `<td role="cell" class="c-name">${main} <button type="button" class="client-rename" data-rename="${mac}" title="${c.nickname ? 'Change the nickname' : 'Give this device a nickname'}" aria-label="Rename ${label}">&#9998;</button></td>`;
     }
 
     // a device that was seen on another network than its address says (the wrong VLAN, or a wrong address of its own)
@@ -128,9 +135,9 @@ window.DHCPModule = (function () {
 
     // The last cell: Remove, for a device that is gone. One that is here now would be back at once, so it has none. Two clicks, as elsewhere.
     function removeCell(c) {
-        if (c.status === 'online') return '<td></td>';
+        if (c.status === 'online') return '<td role="cell" class="c-remove"></td>';
         const armed = forgetArmed === c.mac_address;
-        return `<td><a href="#" class="view-all-link" data-forget="${escapeHtml(c.mac_address)}" title="Take this device out of the list: its address, its entry in the ARP table and its nickname">${armed ? 'Click again to remove' : 'Remove'}</a></td>`;
+        return `<td role="cell" class="c-remove"><a href="#" class="view-all-link" data-forget="${escapeHtml(c.mac_address)}" title="Take this device out of the list: its address, its entry in the ARP table and its nickname">${armed ? 'Click again to remove' : 'Remove'}</a></td>`;
     }
 
     async function forgetDevice(mac) {
@@ -216,19 +223,19 @@ window.DHCPModule = (function () {
         if (!tbody || (editingMac && !force)) return;
 
         if (!leases || leases.length === 0) {
-            redraw(tbody, `<tr><td colspan="8" class="table-placeholder">No devices have an address from this router yet.</td></tr>`);
+            redraw(tbody, `<tr role="row"><td role="cell" colspan="8" class="table-placeholder">No devices have an address from this router yet.</td></tr>`);
             return;
         }
 
         redraw(tbody, leases.map(c => `
-        <tr${c.status === 'offline' ? ' class="row-offline"' : ''}>
-        <td>${statusHtml(c)}</td>
+        <tr role="row"${c.status === 'offline' ? ' class="row-offline"' : ''}>
+        <td role="cell" class="c-status">${statusHtml(c)}</td>
         ${nameCell(c)}
-        <td>${escapeHtml(c.ip_address)}${reservedHtml(c)}</td>
-        <td><code>${escapeHtml(c.mac_address)}</code></td>
-        <td>${connectionHtml(c)}${c.network ? ` <span class="chip" title="The local network this device is on">${escapeHtml(c.network)}</span>` : ''}${seenOnHtml(c)}</td>
-        <td>${escapeHtml(c.expiry_text)}</td>
-        <td>${formatBytes(c.total_bytes || 0)}</td>
+        <td role="cell" class="c-ip">${escapeHtml(c.ip_address)}${reservedHtml(c)}</td>
+        <td role="cell" class="c-mac"><code>${escapeHtml(c.mac_address)}</code></td>
+        <td role="cell" class="c-conn">${connectionHtml(c)}${c.network ? ` <span class="chip" title="The local network this device is on">${escapeHtml(c.network)}</span>` : ''}${seenOnHtml(c)}</td>
+        <td role="cell" class="c-lease">${leaseHtml(c)}</td>
+        <td role="cell" class="c-usage">${formatBytes(c.total_bytes || 0)}</td>
         ${removeCell(c)}
         </tr>
         `).join(''));

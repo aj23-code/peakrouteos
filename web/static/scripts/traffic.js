@@ -26,13 +26,7 @@ window.TrafficModule = (() => {
                         rxGradEnd: 'rgba(0, 168, 107, 0.01)',
                         txLine: '#0072CE',
                         txGradStart: 'rgba(0, 114, 206, 0.28)',
-                        txGradEnd: 'rgba(0, 114, 206, 0.01)',
-                        gridLine: 'rgba(255, 255, 255, 0.05)',
-                        textMuted: '#64748B',
-                        textMain: '#94A3B8',
-                        crosshair: 'rgba(255, 255, 255, 0.25)',
-                        cardBg: 'rgba(15, 23, 42, 0.95)',
-                        cardBorder: '#334155'
+                        txGradEnd: 'rgba(0, 114, 206, 0.01)'
     };
 
     async function safeFetch(url) {
@@ -122,6 +116,7 @@ window.TrafficModule = (() => {
 
         const state = interfaceStates[iface];
         if (!state) return;
+        const ink = chartColors();
 
         let rxData = (state.history.rx || []).map(b => b * 8);
         let txData = (state.history.tx || []).map(b => b * 8);
@@ -134,7 +129,7 @@ window.TrafficModule = (() => {
         }
 
         if (!rxData || rxData.length < 2) {
-            ctx.fillStyle = PALETTE.textMuted;
+            ctx.fillStyle = ink.muted;
             ctx.font = '12px Inter, system-ui, sans-serif';
             ctx.textAlign = 'center';
             const msg = state.isFetching
@@ -164,9 +159,9 @@ window.TrafficModule = (() => {
 
         const getY = (val) => padding.top + graphHeight - (val / maxVal) * graphHeight;
 
-        ctx.strokeStyle = PALETTE.gridLine;
+        ctx.strokeStyle = ink.grid;
         ctx.lineWidth = 1;
-        ctx.fillStyle = PALETTE.textMain;
+        ctx.fillStyle = ink.text;
         ctx.font = '11px Inter, system-ui, sans-serif';
         ctx.textAlign = 'right';
 
@@ -192,10 +187,10 @@ window.TrafficModule = (() => {
             ctx.beginPath();
             ctx.moveTo(x, padding.top + graphHeight);
             ctx.lineTo(x, padding.top + graphHeight + 4);
-            ctx.strokeStyle = PALETTE.gridLine;
+            ctx.strokeStyle = ink.grid;
             ctx.stroke();
 
-            ctx.fillStyle = PALETTE.textMain;
+            ctx.fillStyle = ink.text;
             ctx.fillText(formatXTime(tickTime, cfg.labelFormat), x, height - 10);
         }
 
@@ -238,7 +233,7 @@ window.TrafficModule = (() => {
             const hTx = txData[hIdx];
             const hTs = tsData[hIdx];
 
-            ctx.strokeStyle = PALETTE.crosshair;
+            ctx.strokeStyle = ink.crosshair;
             ctx.lineWidth = 1;
             ctx.setLineDash([3, 3]);
             ctx.beginPath();
@@ -252,7 +247,7 @@ window.TrafficModule = (() => {
                 ctx.beginPath();
                 ctx.arc(x, y, 4.5, 0, Math.PI * 2);
                 ctx.fill();
-                ctx.strokeStyle = '#0F172A';
+                ctx.strokeStyle = ink.ring;
                 ctx.lineWidth = 2;
                 ctx.stroke();
             };
@@ -269,8 +264,8 @@ window.TrafficModule = (() => {
             let boxX = hX + 12;
             if (boxX + boxWidth > width - padding.right) boxX = hX - boxWidth - 12;
 
-            ctx.fillStyle = PALETTE.cardBg;
-            ctx.strokeStyle = PALETTE.cardBorder;
+            ctx.fillStyle = ink.tipBg;
+            ctx.strokeStyle = ink.tipBorder;
             ctx.lineWidth = 1;
             ctx.beginPath();
             ctx.roundRect(boxX, padding.top + 8, boxWidth, boxHeight, 6);
@@ -278,7 +273,7 @@ window.TrafficModule = (() => {
             ctx.stroke();
 
             ctx.textAlign = 'left';
-            ctx.fillStyle = PALETTE.textMuted;
+            ctx.fillStyle = ink.muted;
             ctx.font = '10px Inter, system-ui, sans-serif';
             ctx.fillText(timeStr, boxX + 12, padding.top + 25);
 
@@ -286,7 +281,7 @@ window.TrafficModule = (() => {
             ctx.beginPath();
             ctx.arc(boxX + 14, padding.top + 39, 3.5, 0, Math.PI * 2);
             ctx.fill();
-            ctx.fillStyle = '#E2E8F0';
+            ctx.fillStyle = ink.tipText;
             ctx.font = '11px Inter, system-ui, sans-serif';
             ctx.fillText(`Inbound:  ${rxStr}`, boxX + 24, padding.top + 43);
 
@@ -294,7 +289,7 @@ window.TrafficModule = (() => {
             ctx.beginPath();
             ctx.arc(boxX + 14, padding.top + 55, 3.5, 0, Math.PI * 2);
             ctx.fill();
-            ctx.fillStyle = '#E2E8F0';
+            ctx.fillStyle = ink.tipText;
             ctx.fillText(`Outbound: ${txStr}`, boxX + 24, padding.top + 59);
         }
     }
@@ -315,7 +310,7 @@ window.TrafficModule = (() => {
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9"/>
             </svg>
             </div>
-            <h2 class="traffic-section-title wan">WAN Interfaces</h2>
+            <h2 class="traffic-section-title wan">WAN interfaces</h2>
             <div class="traffic-header-line"></div>
             </div>
             <div id="wan-cards-wrapper" class="traffic-cards-wrapper"></div>
@@ -335,7 +330,7 @@ window.TrafficModule = (() => {
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/>
             </svg>
             </div>
-            <h2 class="traffic-section-title lan">LAN Interfaces</h2>
+            <h2 class="traffic-section-title lan">LAN interfaces</h2>
             <div class="traffic-header-line"></div>
             </div>
             <div id="lan-cards-wrapper" class="traffic-cards-wrapper"></div>
@@ -376,7 +371,7 @@ window.TrafficModule = (() => {
                 <div class="traffic-card-header">
                 <div class="traffic-card-meta">
                 <span class="traffic-badge ${role === 'wan' ? 'wan' : 'lan'}">
-                ${escapeHtml(iface.toUpperCase())}
+                ${escapeHtml(iface)}
                 </span>
                 <div class="traffic-stats-group">
                 <span class="traffic-stat-item">
@@ -540,6 +535,8 @@ window.TrafficModule = (() => {
         if (txEl) txEl.innerText = `${(txBps / scale.divisor).toFixed(2)} ${scale.unit}`;
         if (volEl) volEl.innerText = `Vol: ${formatBytes(totalBytes)}`;
     }
+
+    window.addEventListener('themechange', () => Object.keys(interfaceStates).forEach(iface => drawInterfaceChart(iface)));
 
     return {
         init: () => {

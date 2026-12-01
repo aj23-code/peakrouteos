@@ -43,10 +43,12 @@ window.FirewallRulesModule = (function () {
 
     // ---------------------------------------------------------------- the list
 
+    const ICON_LOCK = '<svg class="icon fw-lock" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg>';
+
     function lineHtml(l) {
         const cls = l.kind === 'block' ? 'fw-line--block' : (l.kind === 'off' ? 'fw-line--off' : '');
         const icon = l.kind === 'block' ? '✕' : (l.kind === 'off' ? '–' : '✓');
-        return `<div class="fw-row fw-line ${cls}"><span class="fw-lock" aria-hidden="true">\u{1F512}</span>
+        return `<div class="fw-row fw-line ${cls}">${ICON_LOCK}
             <span class="fw-line-mark" aria-hidden="true">${icon}</span><span class="fw-line-text">${escapeHtml(l.text)}</span></div>`;
     }
 

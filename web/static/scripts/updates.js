@@ -81,9 +81,9 @@ window.UpdatesModule = (function () {
     async function readManifest(file) {
         const head = new Uint8Array(await file.slice(0, 512 + 65536).arrayBuffer());
         const text = (a, b) => new TextDecoder().decode(head.subarray(a, b)).replace(/\0.*$/s, '');
-        if (head.length < 512 || text(0, 100) !== 'manifest.json') throw new Error('This does not look like a PeakRoute update file.');
+        if (head.length < 512 || text(0, 100) !== 'manifest.json') throw new Error('This does not look like a Frostline update file.');
         const size = parseInt(text(124, 136).trim(), 8);
-        if (!(size > 0 && size <= 65536) || 512 + size > head.length) throw new Error('This does not look like a PeakRoute update file.');
+        if (!(size > 0 && size <= 65536) || 512 + size > head.length) throw new Error('This does not look like a Frostline update file.');
         const m = JSON.parse(new TextDecoder().decode(head.subarray(512, 512 + size)));
         if (!m || m.format !== 1 || !m.version) throw new Error('This update file is of a kind this version does not know.');
         return m;
@@ -140,7 +140,7 @@ window.UpdatesModule = (function () {
         return `<section class="card" id="up-versions">
             <div class="net-card-head"><h2>This ${thisDevice()}</h2>${st.on_trial ? '<span class="tag tag-draft">on trial</span>' : '<span class="tag tag-ok">kept</span>'}</div>
             <dl class="inet-live">
-                <div><dt>${r.product === 'ap' ? 'PeakRoute AP' : 'PeakRoute OS'}</dt><dd>${esc(r.version)}</dd></div>
+                <div><dt>${r.product === 'ap' ? 'Frostline AP' : 'Frostline OS'}</dt><dd>${esc(r.version)}</dd></div>
                 <div><dt>Built for</dt><dd>${esc(({ amd64: 'x86-64', arm64: 'ARM64' })[r.arch] || r.arch || '–')}, ${r.board && r.board !== 'pc' ? esc(r.board) : 'generic'}</dd></div>
                 <div><dt>Built</dt><dd>${esc(r.built ? dateOf(r.built) : '–')}</dd></div>
                 <div><dt>Debian</dt><dd>${esc(r.debian || '–')}</dd></div>
@@ -380,12 +380,16 @@ window.UpdatesModule = (function () {
         if (open) open.onclick = () => loadView('updates');
     }
 
+    // a dot on the Updates tab, and on the menu entry it is under
     function mark(state) {
-        const link = document.querySelector('.nav-item[data-view="updates"]');
-        if (!link) return;
+        const entry = document.querySelector('#sidebar-nav .nav-pages a[data-view="updates"]')?.closest('.nav-section').querySelector('.nav-item');
         const dot = state && (state.available || state.on_trial);
-        link.classList.toggle('nav-dot', !!dot);
-        link.title = state && state.on_trial ? 'A version is on trial' : (state && state.available ? 'A new version is available' : '');
+        const title = state && state.on_trial ? 'A version is on trial' : (state && state.available ? 'A new version is available' : '');
+        [entry, ...document.querySelectorAll('a[data-view="updates"]')].forEach(link => {
+            if (!link) return;
+            link.classList.toggle('has-dot', !!dot);
+            link.title = title;
+        });
     }
 
     async function glance() {

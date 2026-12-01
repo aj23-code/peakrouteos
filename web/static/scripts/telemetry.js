@@ -53,6 +53,9 @@ window.TelemetryModule = (function () {
         if (hostnameEl && data.hostname) {
             hostnameEl.innerText = data.hostname;
         }
+        // the Device card is at the foot of the page: which router this is stays under the heading
+        const lead = document.getElementById('ov-host');
+        if (lead && data.hostname) lead.textContent = `${data.hostname} \u00b7 `;
 
         // 2. Build Metadata, Arch & Kernel (Flat Structure)
         const version = data.peakroute_build || '--';

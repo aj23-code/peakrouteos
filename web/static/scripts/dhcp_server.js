@@ -76,10 +76,16 @@ window.DHCPServerModule = (function () {
         input.closest('.form-field')?.querySelector('.field-error')?.remove();
     }
 
+    // the ranges are folded away: their summary shows that one of them has changes in the draft
+    function markRanges() {
+        $('dhcpsrv-ranges').firstElementChild.classList.toggle('has-dot', cards.some(c => c.server.pending));
+    }
+
     function renderAll() {
         const list = $('dhcpsrv-list');
         if (!list) return;
         list.innerHTML = cards.length ? cards.map(cardHtml).join('') : '<p class="form-hint">Loading&hellip;</p>';
+        markRanges();
     }
 
     function renderCard(c) {
@@ -205,7 +211,7 @@ window.DHCPServerModule = (function () {
         }).join('');
         return `<section class="card" id="dhcpsrv-resv-card">
             <div class="net-card-head"><h2>Reserved addresses</h2>${changedTag()}</div>
-            <p class="form-hint">A device with a reserved address always gets that address from this router, on whichever network it is. This is the better way to give a device a fixed address: it is kept in one place, cannot clash with the addresses handed out to others, and a device reset to its defaults gets it back. The device takes it the next time it asks for an address (when it reconnects or renews, or after you restart it). An address inside or outside the range above both work; the router never gives a reserved address to anyone else.</p>
+            <p class="form-hint">A device with a reserved address always gets that address from this router, on whichever network it is. This is the better way to give a device a fixed address: it is kept in one place, cannot clash with the addresses handed out to others, and a device reset to its defaults gets it back. The device takes it the next time it asks for an address (when it reconnects or renews, or after you restart it). An address inside or outside the address ranges below both work; the router never gives a reserved address to anyone else.</p>
             ${rows || '<p class="form-hint">No device has a reserved address yet.</p>'}
             ${resv.message ? `<div class="form-message${resv.message.kind === 'ok' ? ' form-message--ok' : ''}" role="alert">${escapeHtml(resv.message.text)}</div>` : ''}
             ${resv.errors.reservations ? `<p class="field-error">${escapeHtml(resv.errors.reservations)}</p>` : ''}

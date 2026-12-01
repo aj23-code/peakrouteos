@@ -128,9 +128,13 @@ window.SQMModule = (function () {
         return `${d ? d + ' Mbit/s down' : 'download not shaped'}, ${u ? u + ' Mbit/s up' : 'upload not shaped'}`;
     }
 
+    // the Smart queue tab says what the other tabs hide: a draft, or typed changes that are not saved
+    const mark = () => markTab('internet/queue', data && data.pending, dirty());
+
     function render() {
         const box = $('sqm-card');
         if (!box || !data || !form) return;
+        mark();
         const lock = !editable() || busy;
         const on = form.enabled;
         const links = (data.links || []).map(l => `<option value="${escapeHtml(l.value)}"${form.link === l.value ? ' selected' : ''}>${escapeHtml(l.label)}</option>`).join('');
@@ -252,6 +256,7 @@ window.SQMModule = (function () {
                 if (state) state.textContent = dirty() ? 'You have unsaved changes.' : '';
                 if (sv) sv.disabled = !dirty() || !editable();
                 if (rs) rs.disabled = !dirty();
+                mark();
                 return;
             }
             const k = e.target.dataset && e.target.dataset.sqm;
@@ -268,6 +273,7 @@ window.SQMModule = (function () {
             if (state) state.textContent = dirty() ? 'You have unsaved changes.' : '';
             if (save) save.disabled = !dirty() || !editable();
             if (reset) reset.disabled = !dirty();
+            mark();
         });
         view.addEventListener('change', (e) => {
             const nid = e.target.dataset && e.target.dataset.sqmNet;
@@ -290,6 +296,7 @@ window.SQMModule = (function () {
     function init() {
         wire();
         data = null; form = null; errors = {}; message = null; busy = false; speed = null;
+        mark();
         load(false).then(render);
         // a test that was started before (or in another tab) is picked up
         apiFetch('/api/v1/sqm/speedtest').then(async (r) => { if (r && r.ok) { const s = await r.json(); if (s.state === 'running') { speed = s; measureResume(); } } });

@@ -571,7 +571,7 @@ window.WirelessModule = (function () {
 
         holder.innerHTML = `<section class="card wifi-ssids${capable ? '' : ' is-disabled'}" id="wifi-ssids-card">
             <div class="net-card-head">
-                <h2>Wi-Fi networks</h2>
+                <h2 class="sr-only">Wi-Fi networks</h2>
                 <div class="net-toolbar wifi-toolbar">
                     ${ssids.length ? `<label class="net-picker"><span class="form-hint">Wi-Fi network</span>
                         <select id="wifi-select" class="role-select" aria-label="Choose a Wi-Fi network">${ssids.map(x => optionHtml(x.key, ssidLabel(x), selected)).join('')}</select></label>` : ''}

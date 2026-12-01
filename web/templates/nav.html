@@ -1,0 +1,108 @@
+{{/*
+  The menu of the dashboard. Each section is one entry that opens its first page. A section with several pages lists them once, in a
+  "pages-…" template: the menu shows that list while it is searched, and every one of those pages shows it as its tabs (dashboard.html).
+*/}}
+
+{{define "pages-clients"}}
+<a href="#dhcp" data-view="dhcp">Devices</a>
+<a href="#dhcp-server" data-view="dhcp-server">DHCP</a>
+{{end}}
+
+{{define "pages-internet"}}
+<a href="#internet" data-view="internet">Status</a>
+<a href="#internet/connection" data-view="internet">Connection</a>
+<a href="#internet/queue" data-view="internet">Smart queue</a>
+<a href="#ddns" data-view="ddns">Dynamic DNS</a>
+{{end}}
+
+{{define "pages-networks"}}
+<a href="#networks" data-view="networks">Local Networks</a>
+<a href="#network-physical" data-view="network-physical">Ports</a>
+<a href="#dns" data-view="dns">DNS</a>
+<a href="#routes" data-view="routes">Routes</a>
+<a href="#netdevices" data-view="netdevices">SNMP/Watched Devices</a>
+{{end}}
+
+{{define "pages-firewall"}}
+<a href="#firewall-rules" data-view="firewall-rules">Rules</a>
+<a href="#firewall-forwards" data-view="firewall-forwards">Port forwarding</a>
+<a href="#firewall-connections" data-view="firewall-connections">Connections</a>
+<a href="#firewall-log" data-view="firewall-log">Logs</a>
+{{end}}
+
+{{/* an access point has Operation mode as a menu entry of its own: it keeps its network and its monitoring token there */}}
+{{define "pages-system"}}
+<a href="#settings" data-view="settings">Settings</a>
+<a href="#admins" data-view="admins">Administrators</a>
+<a href="#certificates" data-view="certificates">Certificates</a>
+<a href="#backup" data-view="backup">Backup and restore</a>
+<a href="#updates" data-view="updates">Updates</a>
+{{if ne .SystemMode "AP"}}<a href="#ap" data-view="ap">Operation mode</a>{{end}}
+{{end}}
+
+{{define "pages-diagnostics"}}
+<a href="#diagnostics" data-view="diagnostics">Tests</a>
+<a href="#logs" data-view="logs">System logs</a>
+{{end}}
+
+{{define "menu"}}
+{{if eq .SystemMode "AP"}}
+<div class="nav-section">
+  <a href="#ap-home" class="nav-item" data-view="ap-home">{{template "icon-overview"}}<span class="nav-label">Overview</span></a>
+</div>
+<div class="nav-section">
+  <a href="#wireless" class="nav-item" data-view="wireless">{{template "icon-wireless"}}<span class="nav-label">Wireless</span></a>
+</div>
+<div class="nav-section">
+  <a href="#ap" class="nav-item" data-view="ap">{{template "icon-mode"}}<span class="nav-label">Operation mode</span></a>
+</div>
+{{else}}
+<div class="nav-section">
+  <a href="#overview" class="nav-item" data-view="overview">{{template "icon-overview"}}<span class="nav-label">Overview</span></a>
+</div>
+<div class="nav-section">
+  <a href="#dhcp" class="nav-item" data-view="dhcp">{{template "icon-clients"}}<span class="nav-label">Clients</span><small class="nav-where"></small></a>
+  <div class="nav-pages">{{template "pages-clients"}}</div>
+</div>
+<div class="nav-section">
+  <a href="#wireless" class="nav-item" data-view="wireless">{{template "icon-wireless"}}<span class="nav-label">Wireless</span></a>
+</div>
+<div class="nav-section">
+  <a href="#internet" class="nav-item" data-view="internet">{{template "icon-internet"}}<span class="nav-label">Internet</span><small class="nav-where"></small></a>
+  <div class="nav-pages">{{template "pages-internet"}}</div>
+</div>
+<div class="nav-section">
+  <a href="#networks" class="nav-item" data-view="networks">{{template "icon-networks"}}<span class="nav-label">Networks</span><small class="nav-where"></small></a>
+  <div class="nav-pages">{{template "pages-networks"}}</div>
+</div>
+<div class="nav-section">
+  <a href="#firewall-rules" class="nav-item" data-view="firewall-rules">{{template "icon-firewall"}}<span class="nav-label">Firewall</span><small class="nav-where"></small></a>
+  <div class="nav-pages">{{template "pages-firewall"}}</div>
+</div>
+<div class="nav-section">
+  <a href="#vpn" class="nav-item" data-view="vpn">{{template "icon-vpn"}}<span class="nav-label">VPN</span></a>
+</div>
+{{end}}
+<hr class="nav-divider">
+<div class="nav-section">
+  <a href="#settings" class="nav-item" data-view="settings">{{template "icon-system"}}<span class="nav-label">System</span><small class="nav-where"></small></a>
+  <div class="nav-pages">{{template "pages-system" .}}</div>
+</div>
+<div class="nav-section">
+  <a href="#diagnostics" class="nav-item" data-view="diagnostics">{{template "icon-diagnostics"}}<span class="nav-label">Diagnostics</span><small class="nav-where"></small></a>
+  <div class="nav-pages">{{template "pages-diagnostics"}}</div>
+</div>
+{{end}}
+
+{{/* line icons, drawn in the text's colour */}}
+{{define "icon-overview"}}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>{{end}}
+{{define "icon-clients"}}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="12" height="9" rx="2"/><path d="M6.5 18h6M9.5 14v4"/><rect x="16" y="10" width="4.5" height="9" rx="1.5"/></svg>{{end}}
+{{define "icon-wireless"}}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5a12 12 0 0 1 16 0M7 13a7.5 7.5 0 0 1 10 0M10 16.5a3 3 0 0 1 4 0M12 20h.01"/></svg>{{end}}
+{{define "icon-internet"}}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.4 3.8 5.2 3.8 8.5s-1.2 6.1-3.8 8.5c-2.6-2.4-3.8-5.2-3.8-8.5s1.2-6.1 3.8-8.5Z"/></svg>{{end}}
+{{define "icon-networks"}}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3.5" width="6" height="5" rx="1.5"/><rect x="3.5" y="15.5" width="6" height="5" rx="1.5"/><rect x="14.5" y="15.5" width="6" height="5" rx="1.5"/><path d="M12 8.5V12M6.5 15.5V12h11v3.5"/></svg>{{end}}
+{{define "icon-firewall"}}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 19 6v5.5c0 4.4-2.9 7.6-7 9-4.1-1.4-7-4.6-7-9V6l7-2.5Z"/></svg>{{end}}
+{{define "icon-vpn"}}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5M12 14.5v2"/></svg>{{end}}
+{{define "icon-system"}}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9m4 0h3M4 17h3m4 0h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg>{{end}}
+{{define "icon-diagnostics"}}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12.5h4L10 6l4 12 2.5-5.5h4"/></svg>{{end}}
+{{define "icon-mode"}}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="13" width="17" height="7" rx="2"/><path d="M7 16.5h.01M12 13V8M8.5 6.5a5 5 0 0 1 7 0"/></svg>{{end}}
+{{define "icon-frost"}}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5"/></svg>{{end}}

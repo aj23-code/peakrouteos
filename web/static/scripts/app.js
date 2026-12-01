@@ -167,72 +167,90 @@ function pageMode() {
 
 function homeView() { return pageMode() === 'AP' ? 'ap-home' : 'overview'; }
 
-// What the pages call this device: a router, or an access point (PeakRoute AP, or a router in access point mode).
+// What the pages call this device: a router, or an access point (Frostline AP, or a router in access point mode).
 function thisDevice() { return pageMode() === 'AP' ? 'access point' : 'router'; }
+
+// A page shown as several tabs, each with an address of its own (#internet/queue); the first tab has the page's own (#internet).
+const SUB_PAGES = { internet: ['connection', 'queue'] };
+// Pages without a menu entry, and the page whose entry stays lit while they show
+const BELONGS_TO = { device: 'dhcp', traffic: 'overview' };
 
 function allowedView(name) {
     if (!name || !document.getElementById(`view-${name}`)) return false;
     // a device's own page is reached from the Clients list (#device/<hardware address>), not from the menu
     if (name === 'device') return pageMode() === 'ROUTER';
     // the Traffic page has no menu entry of its own: it is reached from the Overview and the Ports page, which only a router has
-    return !!document.querySelector(`.nav-item[data-view="${CSS.escape(name)}"]`) || (name === 'traffic' && pageMode() === 'ROUTER');
+    return !!document.querySelector(`#sidebar-nav a[data-view="${CSS.escape(name)}"]`) || (name === 'traffic' && pageMode() === 'ROUTER');
+}
+
+function addressName() {
+    try { return decodeURIComponent(location.hash.replace(/^#\/?/, '')); } catch (e) { return ''; }
 }
 
 // The hardware address in #device/aa:bb:cc:dd:ee:ff ("" when the address is not one of a device's page)
 function deviceFromAddress() {
-    let name = '';
-    try { name = decodeURIComponent(location.hash.replace(/^#\/?/, '')); } catch (e) { name = ''; }
-    const m = /^device\/([0-9a-fA-F]{2}(?::[0-9a-fA-F]{2}){5})$/.exec(name);
+    const m = /^device\/([0-9a-fA-F]{2}(?::[0-9a-fA-F]{2}){5})$/.exec(addressName());
     return m ? m[1].toLowerCase() : '';
 }
 
-function viewFromAddress() {
+// The page the address names ("dhcp", "internet/queue", "device"), or "" when it names none of this device's pages
+function pageFromAddress() {
     if (deviceFromAddress()) return allowedView('device') ? 'device' : '';
-    let name = '';
-    try { name = decodeURIComponent(location.hash.replace(/^#\/?/, '')); } catch (e) { name = ''; }
-    return allowedView(name) ? name : '';
+    const [view, ...rest] = addressName().split('/');
+    if (!allowedView(view)) return '';
+    if (!rest.length) return view;
+    return rest.length === 1 && (SUB_PAGES[view] || []).includes(rest[0]) ? `${view}/${rest[0]}` : '';
 }
 
-let currentView = '';   // the page being shown
+let currentPage = '';   // the page being shown, as the address names it
+let currentView = '';   // ... its view
 let currentDevice = ''; // ... and, on a device's page, which device
 
-function loadView(viewName, fromHistory) {
+// Lights the menu entry the page belongs to, marks its tab, and names the tab beside the entry (the tabs themselves scroll away)
+function markPage(page) {
+    const view = page.split('/')[0];
+    const lit = BELONGS_TO[view] || view;
+    const href = '#' + page;
+    const current = (el, on) => (on ? el.setAttribute('aria-current', 'page') : el.removeAttribute('aria-current'));
+    document.querySelectorAll('.tabs a, .nav-pages a').forEach(a => current(a, a.getAttribute('href') === href));
+    document.querySelectorAll('#sidebar-nav .nav-section').forEach(section => {
+        const entry = section.querySelector('.nav-item');
+        const on = !!section.querySelector(`a[data-view="${lit}"]`);
+        entry.classList.toggle('active', on);
+        current(entry, on);
+        const where = entry.querySelector('.nav-where');
+        if (where) where.textContent = section.querySelector(`.nav-pages a[href="${href}"]`)?.textContent || '';
+    });
+}
+
+// What a tab says about the part of a page it hides: changes that are in the draft (a dot), or typed ones that are not saved yet
+function markTab(page, draft, unsaved) {
+    const tab = document.querySelector(`#view-${page.split('/')[0]} .tabs a[href="#${page}"]`);
+    if (!tab) return;
+    tab.classList.toggle('has-dot', !!draft);
+    tab.classList.toggle('unsaved', !!unsaved);
+    tab.title = unsaved ? 'Has changes that are not saved yet' : (draft ? 'Has changes in the draft' : '');
+}
+
+function loadView(page, fromHistory) {
+    const [viewName, sub = ''] = page.split('/');
+    // another tab of the page that shows: nothing is read again, so what was typed stays
+    const anotherTab = viewName === currentView && viewName in SUB_PAGES;
+    currentPage = page;
     currentView = viewName;
     currentDevice = viewName === 'device' ? deviceFromAddress() : '';
     // each page the person goes to is a step for the Back button (going Back itself, or the first page on load, is not)
-    if (!fromHistory && viewName !== 'device' && allowedView(viewName) && viewFromAddress() !== viewName) {
-        history.pushState(null, '', '#' + viewName);
+    if (!fromHistory && viewName !== 'device' && allowedView(viewName) && pageFromAddress() !== page) {
+        history.pushState(null, '', '#' + page);
     }
 
     // Clean up timers/listeners from the previous view
-    if (typeof activeViewCleanup === 'function') {
+    if (!anotherTab && typeof activeViewCleanup === 'function') {
         activeViewCleanup();
         activeViewCleanup = null;
     }
 
-    // Toggle active link highlight
-    document.querySelectorAll('.nav-item').forEach(item => {
-        item.classList.remove('active');
-    });
-
-    // a device's page belongs to the Clients menu entry
-    const activeNav = document.querySelector(`.nav-item[data-view="${viewName === 'device' ? 'dhcp' : viewName}"]`);
-    if (activeNav) {
-        activeNav.classList.add('active');
-
-        // Open the group the page belongs to; close the other groups, except while a search is
-        // showing several matching groups at once
-        const group = activeNav.closest('details');
-        const searchBox = document.getElementById('nav-search');
-        if (group && !(searchBox && searchBox.value.trim())) {
-            document.querySelectorAll('.nav-banner-group[open]').forEach(g => { if (g !== group) g.open = false; });
-        }
-        let ancestor = group;
-        while (ancestor) {
-            ancestor.open = true;
-            ancestor = ancestor.parentElement ? ancestor.parentElement.closest('details') : null;
-        }
-    }
+    markPage(page);
 
     // Toggle main view section visibility
     document.querySelectorAll('.view-section').forEach(section => {
@@ -242,11 +260,15 @@ function loadView(viewName, fromHistory) {
     if (targetSection) {
         targetSection.classList.remove('hidden');
 
-        // On narrow screens the top bar names the page you are on
+        // On narrow screens the top bar names the page you are on, and the tab of a page that has tabs
         const title = targetSection.querySelector('h1');
         const appbarTitle = document.getElementById('appbar-title');
-        if (title && appbarTitle) appbarTitle.textContent = title.textContent;
+        const tab = document.querySelector('#sidebar-nav .nav-item.active .nav-where')?.textContent;
+        if (title && appbarTitle) appbarTitle.textContent = tab ? `${title.textContent} \u00b7 ${tab}` : title.textContent;
     }
+
+    if (viewName === 'internet' && window.InternetModule) window.InternetModule.show(sub || 'status');
+    if (anotherTab) return;
 
     // Trigger view initialization module
     switch (viewName) {
@@ -443,51 +465,32 @@ function initMobileNav() {
 }
 
 /**
- * Quick search above the menu: filters the entries (a group's own name matches all of its pages),
- * opens the groups that have matches, and puts the menu back the way it was when the box is cleared.
+ * Quick search above the menu: lists the pages that match under their menu entry (the entry's own name matches all of its pages), and
+ * puts the menu back the way it was when the box is cleared.
  */
 function initNavSearch(nav) {
     const input = document.getElementById('nav-search');
     if (!input) return;
 
-    let openBefore = null; // which groups were open before the search started
-
     function apply() {
         const term = input.value.trim().toLowerCase();
-        const groups = [...nav.querySelectorAll('.nav-banner-group')];
-
-        if (term && openBefore === null) openBefore = groups.map(g => g.open);
-
-        nav.querySelectorAll(':scope > .nav-item').forEach(item => {
-            item.classList.toggle('hidden', !!term && !item.textContent.toLowerCase().includes(term));
-        });
-
-        groups.forEach(group => {
-            const titleHit = group.querySelector('.banner-title').textContent.toLowerCase().includes(term);
-            let anyVisible = false;
-            group.querySelectorAll('.nav-item').forEach(item => {
-                const hit = !term || titleHit || item.textContent.toLowerCase().includes(term);
-                item.classList.toggle('hidden', !hit);
-                anyVisible = anyVisible || hit;
+        nav.classList.toggle('searching', !!term);
+        let any = false;
+        nav.querySelectorAll('.nav-section').forEach(section => {
+            const name = section.querySelector('.nav-label').textContent;
+            let hit = !term || name.toLowerCase().includes(term);
+            // a page is found by its own name, or by its entry's and its own ("firewall logs")
+            section.querySelectorAll('.nav-pages a').forEach(a => {
+                const match = !!term && `${name} ${a.textContent}`.toLowerCase().includes(term);
+                a.classList.toggle('hidden', !match);
+                hit = hit || match;
             });
-            group.classList.toggle('hidden', !!term && !anyVisible);
-            if (term && anyVisible) group.open = true;
+            section.classList.toggle('hidden', !hit);
+            any = any || hit;
         });
-
         // Nothing matched: say so instead of leaving an empty menu
         const empty = document.getElementById('nav-empty');
-        if (empty) {
-            const anyShown = nav.querySelector(':scope > .nav-item:not(.hidden)') || nav.querySelector('.nav-banner-group:not(.hidden)');
-            empty.classList.toggle('hidden', !term || !!anyShown);
-        }
-
-        // Search cleared: show the group of the page you are on (you may have clicked a result),
-        // or, if you are on a top-level page, the groups that were open before the search
-        if (!term && openBefore !== null) {
-            const activeGroup = nav.querySelector('.nav-item.active')?.closest('.nav-banner-group');
-            groups.forEach((group, i) => { group.open = activeGroup ? group === activeGroup : openBefore[i]; });
-            openBefore = null;
-        }
+        if (empty) empty.classList.toggle('hidden', !term || any);
     }
 
     input.addEventListener('input', apply);
@@ -498,6 +501,29 @@ function initNavSearch(nav) {
         }
     });
 }
+
+// The links to pages: the menu's entries and results, the tabs, and a few links in the pages
+document.addEventListener('click', (e) => {
+    const link = e.target.closest('a[data-view]');
+    // opening a page in a new tab or window is the browser's job
+    if (!link || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    const inMenu = !!link.closest('#sidebar-nav');
+    loadView(link.getAttribute('href').slice(1));
+    if (!inMenu) {
+        // the link that was pressed went away with its page or tab: the keyboard stays on the tab of the page now shown
+        document.querySelector('.view-section:not(.hidden) .tabs a[aria-current="page"]')?.focus({ preventScroll: true });
+        return;
+    }
+    closeMobileNav();
+    const search = document.getElementById('nav-search');
+    if (search && search.value) {
+        // a result was picked: the search is over, and the menu shows where you are again
+        search.value = '';
+        search.dispatchEvent(new Event('input'));
+        if (!NARROW_SCREEN.matches) document.querySelector('#sidebar-nav .nav-item.active')?.focus({ preventScroll: true });
+    }
+});
 
 // Links inside pages that jump to another page: <a href="#" data-goto="network-physical">
 document.addEventListener('click', (e) => {
@@ -514,51 +540,20 @@ document.addEventListener('DOMContentLoaded', () => {
     // the mark on the Updates entry, and the bar while a new version is on trial
     if (window.UpdatesModule && sidebarNav) window.UpdatesModule.watch();
 
-    if (sidebarNav) {
-        // Event delegation for sidebar link navigation
-        sidebarNav.addEventListener('click', (e) => {
-            const navLink = e.target.closest('.nav-item[data-view]');
-            if (!navLink) return;
-
-            e.preventDefault();
-            const view = navLink.getAttribute('data-view');
-            loadView(view);
-            closeMobileNav();
-        });
-
-        // Accordion behavior: when a person opens a group, close the others. Only clicks on a group
-        // header count: groups the page opens by itself (the active view, a search) leave the rest alone.
-        let userToggled = false;
-        sidebarNav.addEventListener('click', (e) => {
-            if (e.target.closest('summary')) userToggled = true;
-        }, true);
-        sidebarNav.addEventListener('toggle', (e) => {
-            if (!userToggled) return;
-            userToggled = false;
-            if (!e.target.classList.contains('nav-banner-group') || !e.target.open) return;
-
-            sidebarNav.querySelectorAll('.nav-banner-group[open]').forEach(banner => {
-                if (banner !== e.target) {
-                    banner.open = false;
-                }
-            });
-        }, true);
-
-        initNavSearch(sidebarNav);
-    }
+    if (sidebarNav) initNavSearch(sidebarNav);
 
     initMobileNav();
 
     // The page the address names (a refresh, a bookmark), else the home page of the device: the overview of a router, the access
     // point's page for an access point
-    loadView(viewFromAddress() || homeView(), true);
+    loadView(pageFromAddress() || homeView(), true);
 
     // the Back and Forward buttons, and an address typed over the current one (browsers send popstate, hashchange or both). A bare "#"
     // (a link that does nothing) is not a place to go to, and the page that is already showing is left alone.
     const followAddress = () => {
         if (location.hash === '#') return;
-        const view = viewFromAddress() || homeView();
-        if (view !== currentView || (view === 'device' && deviceFromAddress() !== currentDevice)) loadView(view, true);
+        const page = pageFromAddress() || homeView();
+        if (page !== currentPage || (page === 'device' && deviceFromAddress() !== currentDevice)) loadView(page, true);
     };
     window.addEventListener('popstate', followAddress);
     window.addEventListener('hashchange', followAddress);

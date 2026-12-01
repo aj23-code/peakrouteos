@@ -5,7 +5,7 @@
 window.DevicePage = (function () {
     const RANGE_MS = { '1h': 3600e3, '24h': 24 * 3600e3, '30d': 30 * 24 * 3600e3 };
     const REFRESH_MS = { '1h': 15000, '24h': 30000, '30d': 60000 };
-    const COLOR = { down: '0, 114, 206', up: '0, 168, 107', grid: 'rgba(255, 255, 255, 0.05)', text: '#94A3B8', muted: '#64748B' };
+    const COLOR = { down: '0, 114, 206', up: '0, 168, 107' };
     const PAD = { top: 16, right: 20, bottom: 32, left: 70 };
     const FONT = 'Inter, system-ui, sans-serif';
 
@@ -219,9 +219,10 @@ window.DevicePage = (function () {
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         ctx.clearRect(0, 0, width, height);
         ctx.font = `11px ${FONT}`;
+        const ink = chartColors();
 
         if (!hist || !hist.points.length) {
-            ctx.fillStyle = COLOR.muted;
+            ctx.fillStyle = ink.muted;
             ctx.textAlign = 'center';
             canvas._geo = null; // nothing to point at: not the figures of what was drawn before
             ctx.fillText(!hist ? (gone ? 'Nothing is known of this device.' : detail && detail.history_kept === false ? 'The history is not kept on this system.' : 'Loading…')
@@ -236,7 +237,7 @@ window.DevicePage = (function () {
         const x = (t) => PAD.left + ((t - minT) / span) * gw;
         const y = (v) => PAD.top + gh - (v / top) * gh;
 
-        ctx.strokeStyle = COLOR.grid; ctx.lineWidth = 1; ctx.fillStyle = COLOR.text; ctx.textAlign = 'right';
+        ctx.strokeStyle = ink.grid; ctx.lineWidth = 1; ctx.fillStyle = ink.text; ctx.textAlign = 'right';
         for (let i = 0; i <= 4; i++) {
             const gy = PAD.top + (gh / 4) * i;
             ctx.beginPath(); ctx.moveTo(PAD.left, gy); ctx.lineTo(width - PAD.right, gy); ctx.stroke();
@@ -468,6 +469,8 @@ window.DevicePage = (function () {
             window.removeEventListener('resize', resizeHandler);
         };
     }
+
+    window.addEventListener('themechange', () => drawChart());
 
     return { init };
 })();

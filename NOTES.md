@@ -1408,30 +1408,32 @@ security, passphrase, hidden, role, network, disabled}`), at most 2; WPA2, WPA3 
 - **Not built:** naming the switch port a wired device is on (needs the bridge forwarding table), kicking a device
   off, per-device limits, 802.11k/v/r roaming hints, and showing the status on the Overview's client table.
 
-## 7b. Navigation (decided 2026-10-08)
+## 7b. Navigation (decided 2026-10-08, reorganised 2026-11-30)
 
-An OPNsense-style sidebar (grouped by function, quick search, clear two-level navigation) holding
-UniFi-style object pages. At most two levels: top-level entries, and groups with pages in them.
+A sidebar with one entry per section; a section with several pages shows them as **tabs** on its pages. The menu is
+`web/templates/nav.html`: each section's pages are listed once (a `pages-...` template) and used both by the menu search and as the
+tabs in `dashboard.html`.
 
-| Entry | Page | Built |
-|---|---|---|
-| Overview | system health, interface counters, top clients | yes (`overview`) |
-| Clients | DHCP leases and per-client usage | yes (`dhcp`) |
-| Traffic | per-port throughput history | yes (`traffic`) |
-| Network: Internet, **Local Networks**, Ports, Wireless, Routes | WAN uplink; each local network with its address range *and* DHCP; physical ports; static routes | Internet (`internet`), Local Networks (`networks`), Ports (`network-physical`), Wireless (`wireless`) and Routes (`routes`) |
-| Firewall: Rules, Port forwarding, Connections, Logs | | all four built (`firewall-rules`, `firewall-forwards`, `firewall-connections`, `firewall-log`); design in `docs/firewall.md` |
-| Services: DNS, VPN, Dynamic DNS | | all three built (`dns`, `vpn`, `ddns`) |
-| System: Settings, Administrators, Certificates (`certificates`), Backup and restore (`backup`), Updates, System logs, Diagnostics | | Settings (`settings`), System logs (`logs`; the Logs page renamed 2026-10-11, firewall traffic moved to Firewall, Logs), Diagnostics (`diagnostics`: ping, traceroute, connection test, DNS lookup, syslog test) |
+| Entry | Tabs (view id) |
+|---|---|
+| Overview | none (`overview`); Traffic (`traffic`) is reached from it and keeps it lit |
+| Clients | Devices (`dhcp`), DHCP (`dhcp-server`); a device's page keeps it lit |
+| Wireless | none (`wireless`) |
+| Internet | Status, Connection, Smart queue (`internet`, `internet/connection`, `internet/queue`), Dynamic DNS (`ddns`) |
+| Networks | Local Networks (`networks`), Ports (`network-physical`), DNS (`dns`), Routes (`routes`), SNMP/Watched Devices (`netdevices`) |
+| Firewall | Rules, Port forwarding, Connections, Logs (`firewall-...`); design in `docs/firewall.md` |
+| VPN | none (`vpn`; the page has its own two tabs) |
+| System | Settings, Administrators, Certificates, Backup and restore, Updates, Operation mode (`ap`) |
+| Diagnostics | Tests (`diagnostics`), System logs (`logs`) |
 
-- **Planned pages are listed but greyed out and not clickable** (a `<span class="nav-item nav-soon">`, no
-  `data-view`), because the whole product will be built before it is used. To hide them instead, add
-  `.nav-soon { display: none; }` to the stylesheet (the groups then only show real pages).
-- **Names are confirmed** (friendly, not technical) and live only in `dashboard.html`: friendly (Internet, Local Networks, Ports, Clients)
-  rather than technical (WAN, Interfaces, Devices, DHCP). The view ids behind them did not change.
-- **Quick search** filters entries (a group's own name matches all its pages), opens matching groups, shows
-  "No matches", and on clearing opens the group of the page you are on. **Accordion:** opening a group by
-  clicking closes the others; groups the page opens itself (navigation, search) are handled separately so the
-  two do not fight.
+- **Access point:** Overview (`ap-home`), Wireless, Operation mode, then System (without Operation mode) and Diagnostics.
+- **Addresses:** every older `#view` address still opens its page. The three Internet tabs of one view are switched without reading
+  the page again (`SUB_PAGES` in `app.js`, `InternetModule.show`, `data-tab` on the cards), so typed values stay; their tabs show a dot
+  for a draft and "unsaved" for typed changes (`markTab`). Every other tab is a page of its own and, as before, **drops typed values
+  that were not saved, without asking** (not changed in the overhaul; Dynamic DNS is one of these).
+- A tabbed page's heading is the section's name; the lit menu entry and the phone's top bar also name the tab.
+- **Quick search** lists the matching pages under their entry ("firewall logs"); picking one or Escape clears it.
+- Pending changes are not a menu entry: the banner and review dialog cover them.
 - **Local Networks** (view id `networks`; called Networks until 2026-10-08) is the first editor page (9e): one card per network (router address, ports, DHCP), so VLANs
   later are just more cards.
 - Pending changes are not a menu entry: the banner and review dialog cover them.
@@ -1459,7 +1461,8 @@ UniFi-style object pages. At most two levels: top-level entries, and groups with
 
 ### Overview page (redesigned 2026-10-08)
 
-Top to bottom: the header (no status badge: the old fixed "System Online" pill was removed because it only
+Order since 2026-11-30: Internet and Local Networks, Top Clients, System resources, then the Device card (two columns); the host
+name also leads the subtitle. The older description follows. Top to bottom: the header (no status badge: the old fixed "System Online" pill was removed because it only
 existed on this page, and the Internet card already shows the state); the **device card**; then **Internet** and **Network** cards side by side (one column on a narrow
 screen); then the system resource cards (CPU, memory, disk, firewall states) and the Top Clients table.
 The old Network Interfaces table is gone: per-port counters live on Traffic, roles and link state on
@@ -1483,6 +1486,23 @@ Ports.
 - **Gotcha when testing:** a dev server that serves the static files from disk makes browsers cache
   scripts heuristically; reload with the cache bypassed (or `fetch(url, {cache: 'reload'})`) or the page
   keeps running the old script. The real daemon serves embedded files, which carry no modification time.
+
+## 7b2. The look and the name (2026-11-30)
+
+- **Name:** people read **Frostline OS** and **Frostline AP** (`Core.product()`, page texts, server messages). Identifiers and
+  anything with behaviour keep `PeakRoute`/`peakroute`: Go module, binaries, services, folders, `/etc/peakroute`, bundle and release
+  file names and repository, backup file names, the default host name, certificate subjects (so "PeakRoute OS Web CA" still shows
+  under Certificates and the VPN authority), generated file headers (VPN files, configuration comments), the LLDP description, the
+  syslog test message, daemon log lines and unit descriptions (shown under System logs), the console banner and boot menu, release
+  titles and notes, and the docs. `web/web_test.go` fails if `PeakRoute` returns to a template or script.
+- **Look:** translucent "glass" panes over a soft coloured ground, line icons (no emoji). Colours are variables in `style.css`, for
+  dark (`:root`) and light (`:root[data-theme="light"]`). `theme.js` (in every page's head) follows the system until the switch is
+  used; the choice is kept in the browser, and choosing what the system shows follows it again. Charts read their ink from the
+  `--chart-*` variables (`chartColors()`) and redraw on the `themechange` event.
+- What is pinned or floats over content stands on `--solid` (opaque). `prefers-reduced-transparency` makes all panes solid and
+  removes the blur; that rule must stay after, and as specific as, the light look.
+- **Clients** below 1440 px lays a row out as a grid (cell classes `c-...`); the table has explicit ARIA roles for that reason.
+- The preview in `dev-data/ui-preview` (port 8080) shows the product itself; the earlier mockup files are kept in its `mockup/`.
 
 ## 7c. Responsive layout (decided 2026-10-08)
 

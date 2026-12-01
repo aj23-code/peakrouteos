@@ -1,5 +1,5 @@
 // web/static/scripts/netdevices.js
-// Network devices page: the switches (and, later, access points) the router watches, how each is answering, their ports and what is behind them.
+// SNMP/Watched Devices page (view netdevices): the switches (and, later, access points) the router watches, how each is answering, their ports and what is behind them.
 // Devices are read over SNMP; a change here takes effect at once (it is not part of the router's configuration draft). docs/device-pages.md.
 
 window.NetDevicesModule = (function () {
@@ -75,7 +75,7 @@ window.NetDevicesModule = (function () {
         const v2c = d.snmp && d.snmp.version === '2c';
         const apTrusted = d.ap && d.ap.fingerprint;
         return `<div class="fw-row fw-rule${d.enabled ? '' : ' fw-rule--off'} netdev-row">
-            <div class="fw-main"><div class="fw-name"><strong>${escapeHtml(d.name)}</strong> <span class="form-hint">${escapeHtml(d.address)} · ${d.kind === 'peakroute-ap' ? 'PeakRoute access point' : 'SNMP ' + (d.snmp ? escapeHtml(d.snmp.version) : '')}</span></div>
+            <div class="fw-main"><div class="fw-name"><strong>${escapeHtml(d.name)}</strong> <span class="form-hint">${escapeHtml(d.address)} · ${d.kind === 'peakroute-ap' ? 'Frostline access point' : 'SNMP ' + (d.snmp ? escapeHtml(d.snmp.version) : '')}</span></div>
                 <div class="ddns-status">${statusHtml(d)}</div>
                 ${d.description ? `<div class="form-hint fw-text">${escapeHtml(d.system_name ? d.system_name + ' · ' : '')}${escapeHtml(d.description)}</div>` : ''}
                 ${v2c && d.enabled ? '<div class="form-hint">SNMP version 2c sends its community in clear text on the network; version 3 does not.</div>' : ''}
@@ -93,7 +93,7 @@ window.NetDevicesModule = (function () {
         return `<section class="card">
             <div class="net-card-head"><h2>Watched devices</h2><span class="tag">${data.devices.length}</span>
                 <button type="button" class="cfg-btn" id="nd-add" style="margin-left:auto"${lock || data.devices.length >= data.max ? ' disabled' : ''}>Add a device</button></div>
-            <p class="form-hint">Switches the router reads over SNMP, and PeakRoute access points it reads through their own status page. Each says which of its ports a device is on, so a device's page can show the switch and port it is plugged into, and the speed and VLAN of that port. The router only reads: it never changes anything on the switch. Turn SNMP on in the switch first and allow this router's address to read it.</p>
+            <p class="form-hint">Switches the router reads over SNMP, and Frostline access points it reads through their own status page. Each says which of its ports a device is on, so a device's page can show the switch and port it is plugged into, and the speed and VLAN of that port. The router only reads: it never changes anything on the switch. Turn SNMP on in the switch first and allow this router's address to read it.</p>
             <div class="fw-list">${data.devices.length ? data.devices.map(rowHtml).join('') : '<div class="fw-row fw-empty">No devices yet.</div>'}</div>
         </section>`;
     }
@@ -117,7 +117,7 @@ window.NetDevicesModule = (function () {
         parts.push(field('Name', 'nd-ed-name', input('nd-ed-name', 'name', f.name, { placeholder: 'Hall switch' }), 'name', 'What the pages call it.'));
         parts.push(field('Address', 'nd-ed-address', input('nd-ed-address', 'address', f.address, { placeholder: '192.168.1.2' }), 'address', 'Its address on the network, or its host name.'));
         if (!editing.id) {
-            parts.push(field('Kind', 'nd-ed-kind', `<select id="nd-ed-kind" class="role-select" data-ed="kind"${busy ? ' disabled' : ''}><option value="snmp"${f.kind === 'snmp' ? ' selected' : ''}>A switch or other device with SNMP</option><option value="peakroute-ap"${f.kind === 'peakroute-ap' ? ' selected' : ''}>A PeakRoute access point</option></select>`, 'kind'));
+            parts.push(field('Kind', 'nd-ed-kind', `<select id="nd-ed-kind" class="role-select" data-ed="kind"${busy ? ' disabled' : ''}><option value="snmp"${f.kind === 'snmp' ? ' selected' : ''}>A switch or other device with SNMP</option><option value="peakroute-ap"${f.kind === 'peakroute-ap' ? ' selected' : ''}>A Frostline access point</option></select>`, 'kind'));
         }
         if (f.kind === 'peakroute-ap') {
             parts.push(field('Monitoring token', 'nd-ed-token', input('nd-ed-token', 'token', f.token, { type: 'password', autocomplete: 'new-password', placeholder: f.tokenSet ? 'unchanged' : '' }), 'ap.token',

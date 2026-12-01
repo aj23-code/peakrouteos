@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{.Product}} — Set up this {{if .APOnly}}access point{{else}}router{{end}}</title>
     <link rel="stylesheet" href="/static/css/style.css">
+    <script src="/static/scripts/theme.js"></script>
 </head>
 <body>
     <div class="login-wrapper wiz-wrapper">
@@ -18,6 +19,7 @@
             <noscript><p class="error-msg">Setting up the {{if .APOnly}}access point{{else}}router{{end}} needs JavaScript.</p></noscript>
         </div>
     </div>
+    <button type="button" id="theme-toggle" class="cfg-btn theme-toggle theme-toggle--float"></button>
     <script src="/static/scripts/first_run.js"></script>
 </body>
 </html>

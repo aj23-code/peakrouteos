@@ -717,12 +717,13 @@ func (c *Core) renderFirstRun(w http.ResponseWriter) {
 	}
 }
 
-// product is the name the pages show: the access point build is PeakRoute AP.
+// product is the name the pages show: the access point build is Frostline AP. Only what people read is called Frostline: the module,
+// binary, services, folders and files keep the project's first name, PeakRoute (NOTES.md, "The name").
 func (c *Core) product() string {
 	if c.APOnly {
-		return "PeakRoute AP"
+		return "Frostline AP"
 	}
-	return "PeakRoute OS"
+	return "Frostline OS"
 }
 
 // dashboardMode is what the pages show the device as (config.ShownMode).

@@ -76,8 +76,9 @@ window.OverviewCards = (function () {
 
         const dns = history ? history.dns : null;
         const range = $('ov-spark-range');
+        const ink = chartColors();
         if (!dns || !dns.timestamps.length) {
-            ctx.fillStyle = '#64748B';
+            ctx.fillStyle = ink.muted;
             ctx.font = '11px system-ui, sans-serif';
             ctx.textAlign = 'center';
             ctx.fillText(history ? 'No measurements yet' : '', w / 2, h / 2 + 4);
@@ -110,8 +111,8 @@ window.OverviewCards = (function () {
         }
         if (run.length) runs.push(run);
 
-        ctx.strokeStyle = '#38bdf8';
-        ctx.fillStyle = '#38bdf8';
+        ctx.strokeStyle = ink.line;
+        ctx.fillStyle = ink.line;
         ctx.lineWidth = 1.75;
         ctx.lineJoin = 'round';
         runs.forEach(r => {
@@ -284,6 +285,8 @@ window.OverviewCards = (function () {
         if (resizeHandler) window.removeEventListener('resize', resizeHandler);
         resizeHandler = null;
     }
+
+    window.addEventListener('themechange', () => drawSpark());
 
     return { start, stop, onStats, onLeases };
 })();

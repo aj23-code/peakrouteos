@@ -106,7 +106,7 @@
             <p class="form-hint">This device has not been set up yet. It takes a few minutes, and nothing changes until the last page.</p>
             <div class="wiz-choices">
                 <button type="button" class="wiz-choice" data-start="setup"><strong>Set up as new</strong><span>Answer a few questions: what the device is, where it is, its network and who runs it.</span></button>
-                <button type="button" class="wiz-choice" data-flow="restore"><strong>Restore from a backup</strong><span>Use a backup file from another PeakRoute device (or this one before it was reinstalled).</span></button>
+                <button type="button" class="wiz-choice" data-flow="restore"><strong>Restore from a backup</strong><span>Use a backup file from another Frostline device (or this one before it was reinstalled).</span></button>
             </div></div>`;
     }
 

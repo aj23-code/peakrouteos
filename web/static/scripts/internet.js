@@ -1,5 +1,6 @@
 // web/static/scripts/internet.js
-// Internet page: connection health (latency to the upstream DNS server) and the connection settings.
+// Internet page: connection health (latency to the upstream DNS server) and the connection settings. Its three tabs (Status,
+// Connection, Smart queue) are one page: switching between them reads nothing again.
 
 window.InternetModule = (function () {
     const RANGE_MS = { '5m': 5 * 60e3, '1h': 3600e3, '24h': 24 * 3600e3, '30d': 30 * 24 * 3600e3 };
@@ -15,12 +16,6 @@ window.InternetModule = (function () {
         gatewayGradStart: 'rgba(0, 168, 107, 0.28)',
         gatewayGradEnd: 'rgba(0, 168, 107, 0.01)',
         loss: '239, 68, 68',
-        grid: 'rgba(255, 255, 255, 0.05)',
-        text: '#94A3B8',
-        muted: '#64748B',
-        crosshair: 'rgba(255, 255, 255, 0.25)',
-        cardBg: 'rgba(15, 23, 42, 0.95)',
-        cardBorder: '#334155',
     };
     const PAD = { top: 20, right: 25, bottom: 35, left: 65 };
     const FONT = 'Inter, system-ui, sans-serif';
@@ -238,8 +233,9 @@ window.InternetModule = (function () {
         const gate = history ? history.gateway : null;
 
         ctx.font = `11px ${FONT}`;
+        const ink = chartColors();
         if (!dns || (!dns.timestamps.length && !gate.timestamps.length)) {
-            ctx.fillStyle = COLOR.muted;
+            ctx.fillStyle = ink.muted;
             ctx.textAlign = 'center';
             const st = history && history.status ? history.status.state : '';
             ctx.fillText(st === 'not_configured' ? 'Nothing to measure until an internet port and DNS server are set up.'
@@ -254,9 +250,9 @@ window.InternetModule = (function () {
         const bottom = PAD.top + gh;
 
         // grid and y labels
-        ctx.strokeStyle = COLOR.grid;
+        ctx.strokeStyle = ink.grid;
         ctx.lineWidth = 1;
-        ctx.fillStyle = COLOR.text;
+        ctx.fillStyle = ink.text;
         ctx.textAlign = 'right';
         for (let i = 0; i <= 4; i++) {
             const gy = PAD.top + (gh / 4) * i;
@@ -269,8 +265,8 @@ window.InternetModule = (function () {
         for (let i = 0; i < 5; i++) {
             const tx = PAD.left + (gw / 4) * i;
             ctx.beginPath(); ctx.moveTo(tx, bottom); ctx.lineTo(tx, bottom + 4);
-            ctx.strokeStyle = COLOR.grid; ctx.stroke();
-            ctx.fillStyle = COLOR.text;
+            ctx.strokeStyle = ink.grid; ctx.stroke();
+            ctx.fillStyle = ink.text;
             ctx.fillText(fmtTime(minT + (rangeMs / 4) * i, mode), tx, height - 10);
         }
 
@@ -306,8 +302,9 @@ window.InternetModule = (function () {
         if (di < 0 && gi < 0) return;
         const t = di >= 0 ? history.dns.timestamps[di] : history.gateway.timestamps[gi];
         const hx = x(t);
+        const ink = chartColors();
 
-        ctx.strokeStyle = COLOR.crosshair;
+        ctx.strokeStyle = ink.crosshair;
         ctx.lineWidth = 1;
         ctx.setLineDash([3, 3]);
         ctx.beginPath(); ctx.moveTo(hx, PAD.top); ctx.lineTo(hx, bottom); ctx.stroke();
@@ -317,7 +314,7 @@ window.InternetModule = (function () {
             if (v === null || v === undefined) return;
             ctx.fillStyle = color;
             ctx.beginPath(); ctx.arc(hx, y(v), 4.5, 0, Math.PI * 2); ctx.fill();
-            ctx.strokeStyle = '#0F172A'; ctx.lineWidth = 2; ctx.stroke();
+            ctx.strokeStyle = ink.ring; ctx.lineWidth = 2; ctx.stroke();
         };
         const lossText = (p) => (p < 10 ? p.toFixed(1) : p.toFixed(0)) + '%';
 
@@ -328,7 +325,7 @@ window.InternetModule = (function () {
             dot(a, COLOR.avg);
             rows.push({ dot: COLOR.avg, text: a === null ? 'DNS server: no answer' : `DNS server:  ${formatMs(a)}` });
             if (a !== null) rows.push({ note: `Best ${formatMs(history.dns.min_ms[di])}   Worst ${formatMs(history.dns.max_ms[di])}` });
-            if (history.dns.loss_pct[di]) rows.push({ note: `Lost ${lossText(history.dns.loss_pct[di])}`, color: '#f87171' });
+            if (history.dns.loss_pct[di]) rows.push({ note: `Lost ${lossText(history.dns.loss_pct[di])}`, color: ink.bad });
         }
         if (gi >= 0) {
             const g = history.gateway.avg_ms[gi];
@@ -342,13 +339,13 @@ window.InternetModule = (function () {
         let boxX = hx + 12;
         if (boxX + boxWidth > width - PAD.right) boxX = hx - boxWidth - 12;
 
-        ctx.fillStyle = COLOR.cardBg;
-        ctx.strokeStyle = COLOR.cardBorder;
+        ctx.fillStyle = ink.tipBg;
+        ctx.strokeStyle = ink.tipBorder;
         ctx.lineWidth = 1;
         ctx.beginPath(); ctx.roundRect(boxX, PAD.top + 8, boxWidth, boxHeight, 6); ctx.fill(); ctx.stroke();
 
         ctx.textAlign = 'left';
-        ctx.fillStyle = COLOR.muted;
+        ctx.fillStyle = ink.muted;
         ctx.font = `10px ${FONT}`;
         ctx.fillText(timeStr, boxX + 12, PAD.top + 25);
 
@@ -357,11 +354,11 @@ window.InternetModule = (function () {
             if (r.dot) {
                 ctx.fillStyle = r.dot;
                 ctx.beginPath(); ctx.arc(boxX + 14, ty - 4, 3.5, 0, Math.PI * 2); ctx.fill();
-                ctx.fillStyle = '#E2E8F0';
+                ctx.fillStyle = ink.tipText;
                 ctx.font = `11px ${FONT}`;
                 ctx.fillText(r.text, boxX + 24, ty);
             } else {
-                ctx.fillStyle = r.color || COLOR.text;
+                ctx.fillStyle = r.color || ink.text;
                 ctx.font = `10px ${FONT}`;
                 ctx.fillText(r.note, boxX + 24, ty);
             }
@@ -614,6 +611,12 @@ window.InternetModule = (function () {
         $('inet-live-mtu').textContent = (live && live.mtu) ? String(live.mtu) : '\u2013';
     }
 
+    // the Connection tab says what the other tabs hide: a draft, or typed changes that are not saved
+    function markConnectionTab() {
+        const two = !!(failover && failover.available);
+        markTab('internet/connection', uplinks.some(u => u.pending) || (two && failover.pending), isDirty() || (two && foDirty()));
+    }
+
     function renderForm() {
         if (!uplink) return;
         $('inet-port').textContent = uplink.port || 'none yet';
@@ -664,6 +667,7 @@ window.InternetModule = (function () {
             : (dirty ? 'You have unsaved changes.' : '');
         $('inet-save').disabled = lock || !dirty; // a field that is not a number is said when it is saved
         $('inet-reset').disabled = saving || !dirty;
+        markConnectionTab();
     }
 
     async function loadUplink(keepEdits) {
@@ -789,7 +793,7 @@ window.InternetModule = (function () {
         const card = $('inet-failover-card');
         const on = !!(failover && failover.available);
         card.classList.toggle('hidden', !on);
-        if (!on) return;
+        if (!on) { noteMoved(''); markConnectionTab(); return; }
         const st = failover.status;
         let text;
         if (!st) text = 'The router is starting to watch both connections.';
@@ -803,6 +807,7 @@ window.InternetModule = (function () {
         }
         if (st && st.pinned) text += ' It stays so until you go back to automatic.';
         $('inet-fo-status').textContent = text;
+        noteMoved(st && st.failed_over ? text : '');
         const swLock = !editable || foSwitching;
         [['wan', 'inet-fo-to-wan'], ['wan2', 'inet-fo-to-wan2']].forEach(([id, btn]) => {
             const b = $(btn);
@@ -827,6 +832,22 @@ window.InternetModule = (function () {
         $('inet-fo-save').disabled = lock || !dirty;
         $('inet-fo-reset').disabled = foSaving || !dirty;
         $('inet-fo-hint').textContent = dirty ? 'You have unsaved changes.' : '';
+        markConnectionTab();
+    }
+
+    // traffic has moved to the other connection: the Status tab says it too, in the words of the Connection tab's card
+    function noteMoved(text) {
+        $('inet-fo-note').classList.toggle('hidden', !text);
+        // written only when the words change: it is announced to a screen reader
+        if ($('inet-fo-note-text').textContent !== text) $('inet-fo-note-text').textContent = text;
+    }
+
+    // Shows one of the page's tabs (called by app.js, also before the page is first read)
+    function show(tab) {
+        document.querySelectorAll('#view-internet [data-tab]').forEach(el => {
+            el.classList.toggle('tab-off', !el.dataset.tab.split(' ').includes(tab));
+        });
+        drawChart(); // it cannot be drawn while it is hidden
     }
 
     let foSaving = false;
@@ -917,7 +938,10 @@ window.InternetModule = (function () {
         clearFieldErrors();
         showMessage('');
         uplink = null;
+        uplinks = [];
         history = null;
+        markTab('internet/connection', false, false);
+        noteMoved('');
         document.querySelectorAll('#inet-picker .time-btn').forEach(b => b.classList.toggle('active', b.dataset.range === range));
         drawChart();
         loadHealth();
@@ -943,5 +967,7 @@ window.InternetModule = (function () {
         };
     }
 
-    return { init };
+    window.addEventListener('themechange', () => drawChart());
+
+    return { init, show };
 })();

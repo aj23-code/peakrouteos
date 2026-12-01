@@ -1,6 +1,7 @@
 package web
 
 import (
+	"io/fs"
 	"regexp"
 	"strconv"
 	"strings"
@@ -69,16 +70,120 @@ func TestTheClientTablesHaveACellForEveryHeader(t *testing.T) {
 	}
 }
 
-// The banner stays at the top while the page scrolls under it: a see-through ground lets the page's text print through it.
+// The banner stays at the top while the page scrolls under it: a see-through ground lets the page's text print through it. Every look's
+// panes are translucent, so the banner stands on --solid, which no look may make see-through.
 func TestTheCommitBannerIsNotSeeThrough(t *testing.T) {
 	css := asset(t, "static/css/style.css")
-	for _, rule := range regexp.MustCompile(`(?m)^\.config-bar(--\w+)?\s*\{[^}]*\}`).FindAllString(css, -1) {
+	rules := regexp.MustCompile(`(?m)^\.config-bar(--\w+)?\s*\{[^}]*\}`).FindAllString(css, -1)
+	if len(rules) < 7 {
+		t.Fatalf("the banner and its six states: %d rules found", len(rules))
+	}
+	for _, rule := range rules {
 		bg := regexp.MustCompile(`\bbackground(-color)?:\s*([^;]+);`).FindStringSubmatch(rule)
-		if bg != nil && !strings.HasSuffix(bg[2], "var(--card-bg)") {
+		if bg != nil && !strings.HasSuffix(bg[2], "var(--solid)") {
 			t.Errorf("the banner's ground is not opaque: %s", rule)
 		}
 		if bg == nil && !strings.Contains(rule, "--bar-tint:") {
 			t.Errorf("a banner rule without a ground or a tint: %s", rule)
+		}
+	}
+	solids := regexp.MustCompile(`(?m)^\s*--solid:\s*([^;]+);`).FindAllStringSubmatch(css, -1)
+	if len(solids) != 2 {
+		t.Fatalf("--solid is set for the dark and the light look: %d found", len(solids))
+	}
+	for _, m := range solids {
+		if !regexp.MustCompile(`^#[0-9a-fA-F]{6}$`).MatchString(m[1]) {
+			t.Errorf("--solid can be seen through: %s", m[1])
+		}
+	}
+}
+
+// The charts are drawn on a canvas with colours the stylesheet names: one that a look lacks is drawn black.
+func TestBothLooksNameEveryChartColour(t *testing.T) {
+	css := asset(t, "static/css/style.css")
+	used := regexp.MustCompile(`of\('([a-z-]+)'\)`).FindAllStringSubmatch(asset(t, "static/scripts/theme.js"), -1)
+	if len(used) == 0 {
+		t.Fatal("no chart colour was found in theme.js")
+	}
+	for _, look := range []string{":root {", `:root[data-theme="light"] {`} {
+		_, rest, ok := strings.Cut(css, look)
+		block, _, ok2 := strings.Cut(rest, "\n}")
+		if !ok || !ok2 {
+			t.Fatalf("no %s", look)
+		}
+		for _, m := range used {
+			if !strings.Contains(block, "--chart-"+m[1]+":") {
+				t.Errorf("%s lacks --chart-%s", look, m[1])
+			}
+		}
+	}
+}
+
+// Where the system asks for less transparency the panes are solid. The light look's rules are more specific than a bare :root, so the
+// fallback names it too, and comes after it.
+func TestLessTransparencyIsAnsweredInBothLooks(t *testing.T) {
+	css := asset(t, "static/css/style.css")
+	before, fallback, ok := strings.Cut(css, "@media (prefers-reduced-transparency: reduce)")
+	if !ok || !strings.Contains(before, `:root[data-theme="light"] {`) {
+		t.Fatal("no fallback after the light look")
+	}
+	for _, want := range []string{":root, :root[data-theme] {", "--card-bg: var(--solid)", "--glass: var(--solid)", "--chrome: var(--solid)",
+		"--dialog-bg: var(--solid)", "backdrop-filter: none !important"} {
+		if !strings.Contains(fallback, want) {
+			t.Errorf("the fallback lacks %q", want)
+		}
+	}
+}
+
+// every file of the web interface, by name
+func allAssets(t *testing.T) map[string]string {
+	t.Helper()
+	out := map[string]string{}
+	err := fs.WalkDir(Files, ".", func(name string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			out[name] = asset(t, name)
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+// People read the new name. What the old one still names (lower case: folders, file names, the tags the scripts read) stays.
+func TestThePagesDoNotShowTheOldName(t *testing.T) {
+	for name, body := range allAssets(t) {
+		if strings.Contains(body, "PeakRoute") {
+			t.Errorf("%s still says PeakRoute", name)
+		}
+	}
+}
+
+// The icons are line drawings in the text's colour, not emoji.
+func TestThePagesUseNoEmoji(t *testing.T) {
+	for name, body := range allAssets(t) {
+		if strings.Contains(body, `\u{1F`) || strings.ContainsFunc(body, func(r rune) bool { return r >= 0x1F000 || r == 0xFE0F }) {
+			t.Errorf("%s has an emoji", name)
+		}
+	}
+}
+
+// Every page picks its look before it is drawn, offers the switch, and loads scripts of its own only (the content security policy).
+func TestEveryPageHasTheLookSwitch(t *testing.T) {
+	for _, name := range []string{"templates/dashboard.html", "templates/login.html", "templates/first_run.html"} {
+		page := asset(t, name)
+		head, body, ok := strings.Cut(page, "</head>")
+		if !ok || !strings.Contains(head, `<script src="/static/scripts/theme.js"></script>`) {
+			t.Errorf("%s does not load theme.js in its head", name)
+		}
+		if !strings.Contains(body, `id="theme-toggle"`) {
+			t.Errorf("%s has no switch for the look", name)
+		}
+		for _, tag := range regexp.MustCompile(`<script\b[^>]*>`).FindAllString(page, -1) {
+			if !strings.Contains(tag, `src="/static/scripts/`) {
+				t.Errorf("%s: %s", name, tag)
+			}
 		}
 	}
 }

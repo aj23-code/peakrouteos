@@ -1,5 +1,5 @@
 // web/static/scripts/apmonitor.js
-// The access point's monitoring token: lets a router that watches this access point (Network, Network devices) read its status without signing in.
+// The access point's monitoring token: lets a router that watches this access point (Networks, SNMP/Watched Devices) read its status without signing in.
 // The token opens that one read and nothing else; only its hash is kept here, so it is shown once, when it is made. docs/device-pages.md.
 
 window.APMonitorModule = (function () {
@@ -18,7 +18,7 @@ window.APMonitorModule = (function () {
         const lock = busy ? ' disabled' : '';
         box.innerHTML = `<section class="card">
             <div class="net-card-head"><h2>Monitoring</h2><span class="tag ${state.enabled ? 'tag-ok' : ''}">${state.enabled ? 'A token is issued' : 'Off'}</span></div>
-            <p class="form-hint">A router running PeakRoute can watch this access point: its ports, Wi-Fi and the devices connected, so that a device's page there says which access point it is on. The router asks with a read-only token (it can read this device's status and nothing else). Make a token here, then add this access point on the router's <em>Network devices</em> page with its address and the token. Making a new token stops the old one.</p>
+            <p class="form-hint">A router running Frostline can watch this access point: its ports, Wi-Fi and the devices connected, so that a device's page there says which access point it is on. The router asks with a read-only token (it can read this device's status and nothing else). Make a token here, then add this access point on the router's <em>SNMP/Watched Devices</em> page with its address and the token. Making a new token stops the old one.</p>
             ${token ? `<div class="form-message form-message--ok" role="status">The token, shown only now: <code id="ap-monitor-token">${escapeHtml(token)}</code></div>` : ''}
             <div class="form-actions">
                 <button type="button" class="cfg-btn cfg-btn--primary" id="apm-make"${lock}>${state.enabled ? 'Make a new token' : 'Make a token'}</button>
