@@ -190,7 +190,7 @@ func randomHex(n int) string {
 func ensureCA(v *config.VPNConfig) error {
 	now := time.Now()
 	if v.CA == nil || v.CA.Cert == "" {
-		cert, key, err := pki.NewCA("PeakRoute OS VPN "+randomHex(3), now)
+		cert, key, err := pki.NewCA("Frostline OS VPN "+randomHex(3), now)
 		if err != nil {
 			return err
 		}

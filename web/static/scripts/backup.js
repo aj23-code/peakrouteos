@@ -57,7 +57,7 @@ window.BackupModule = (function () {
         const blob = await res.blob();
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
-        a.href = url; a.download = m ? m[1] : 'peakroute.prbackup';
+        a.href = url; a.download = m ? m[1] : 'frostline.prbackup';
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
         mk = { pass: '', confirm: '', history: mk.history, busy: false, error: null };

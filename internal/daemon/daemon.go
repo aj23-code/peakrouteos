@@ -442,7 +442,7 @@ func Start(o Options) *Core {
 	}
 	netAPI.SyslogStatuses = syslogForwarder.Statuses
 	netAPI.SyslogTest = func(ctx context.Context) []syslogfwd.TestResult {
-		return syslogForwarder.SendTest(ctx, "PeakRoute test message")
+		return syslogForwarder.SendTest(ctx, "Frostline test message")
 	}
 	mux.HandleFunc("/api/v1/settings/syslog", requireAuth(netAPI.HandleSettingsSyslog))
 	mux.HandleFunc("/api/v1/syslog/test", requireAuth(netAPI.HandleSyslogTest))
@@ -582,14 +582,14 @@ func (c *Core) Serve() {
 
 	c.startWatchdog()
 	go func() {
-		fmt.Printf("[+] PeakRoute OS daemon active on https://0.0.0.0%s\n", c.Port)
+		fmt.Printf("[+] Frostline OS daemon active on https://0.0.0.0%s\n", c.Port)
 		if err := server.ListenAndServeTLS("", ""); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Fatalf("[-] HTTPS server crashed: %v", err)
 		}
 	}()
 
 	<-stop
-	log.Println("[*] Shutting down PeakRoute OS...")
+	log.Println("[*] Shutting down Frostline OS...")
 
 	// Stop background polling loop
 	c.cancel()

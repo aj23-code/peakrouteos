@@ -289,7 +289,7 @@ func TestAddingAClientMakesTheFileOnce(t *testing.T) {
 	resp := decodeInto[vpnClientResponse](t, rec)
 	d := e.draft().VPNSettings().WGRemote
 	cl := d.Clients[0]
-	if resp.File == nil || resp.File.Filename != "peakroute-alec-phone.conf" || resp.Client.ID != "c1" || resp.Client.Address != "10.8.0.2/32" || resp.Client.PublicKey != cl.PublicKey || !resp.Client.PresharedSet || !resp.Client.Pending {
+	if resp.File == nil || resp.File.Filename != "frostline-alec-phone.conf" || resp.Client.ID != "c1" || resp.Client.Address != "10.8.0.2/32" || resp.Client.PublicKey != cl.PublicKey || !resp.Client.PresharedSet || !resp.Client.Pending {
 		t.Fatalf("%+v", resp)
 	}
 	f := resp.File.Config
@@ -346,7 +346,7 @@ func TestAClientWithItsOwnKey(t *testing.T) {
 	// a file with the place for the private key is available
 	rec = e.vpnCall(e.api.HandleVPNClientTemplate, http.MethodGet, "c1", "")
 	f := decodeInto[VPNClientFile](t, rec)
-	if rec.Code != http.StatusOK || !strings.Contains(f.Config, "PrivateKey = <paste the private key of the device here>") || f.Filename != "peakroute-tablet.conf" {
+	if rec.Code != http.StatusOK || !strings.Contains(f.Config, "PrivateKey = <paste the private key of the device here>") || f.Filename != "frostline-tablet.conf" {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
 	if rec := e.vpnCall(e.api.HandleVPNClientTemplate, http.MethodGet, "c9", ""); rec.Code != http.StatusNotFound {

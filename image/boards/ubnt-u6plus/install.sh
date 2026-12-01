@@ -148,7 +148,7 @@ backup)
 partition)
     check_u6plus
     if [ -n "$(partition_dev peakroute-data)" ]; then
-        echo "PeakRoute's partitions are there already:"
+        echo "Frostline's partitions are there already:"
         remote "grep -H PARTNAME /sys/block/mmcblk0/mmcblk0p1[1-5]/uevent"
         exit 0
     fi
@@ -246,8 +246,8 @@ trial)
 bootcmd_real setenv bootcmd_real run boot_fallback; setenv pr_trial started; saveenv; run boot_peak; setenv pr_trial bootm-returned; saveenv; run boot_fallback
 ENV
     set_env "${env}"; rm -f "${env}"
-    echo "Restarting ${HOST} into PeakRoute, once. If it does not come up, a power cycle brings OpenWrt back."
-    echo "PeakRoute asks your router for an address (look for the name 'peakroute') and keeps 192.168.77.1 beside it."
+    echo "Restarting ${HOST} into Frostline, once. If it does not come up, a power cycle brings OpenWrt back."
+    echo "Frostline asks your router for an address (look for the name 'frostline') and keeps 192.168.77.1 beside it."
     remote reboot
     ;;
 
@@ -255,7 +255,7 @@ keep)
     env="$(mktemp)"
     echo 'bootcmd_real run boot_peak; run boot_openwrt' > "${env}"
     set_env "${env}"; rm -f "${env}"
-    echo "PeakRoute starts every time now (OpenWrt only if PeakRoute's boot image cannot be read)."
+    echo "Frostline starts every time now (OpenWrt only if Frostline's boot image cannot be read)."
     ;;
 
 openwrt)
@@ -268,7 +268,7 @@ openwrt)
 update)
     # what internal/update/uboot.go does, from outside: slot b and its boot partition, then a one-time start of it
     check_u6plus
-    remote "grep -qw peakroute.slot=a /proc/cmdline" || { echo "Error: run it against PeakRoute running from slot a"; exit 1; }
+    remote "grep -qw peakroute.slot=a /proc/cmdline" || { echo "Error: run it against Frostline running from slot a"; exit 1; }
     find_build
     boot="$(partition_dev peakroute-boot-b)"; root="$(partition_dev peakroute-root-b)"
     [ -n "${boot}" ] && [ -n "${root}" ] || { echo "Error: ${HOST} has no slot b partitions"; exit 1; }

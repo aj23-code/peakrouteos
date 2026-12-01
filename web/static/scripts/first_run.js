@@ -138,7 +138,7 @@
             ${banner()}<div class="form-grid">
             ${field('Country', 'country', `<select id="f-country" data-f="country" data-rerender="1"><option value="">Choose…</option>${countries}</select>`)}
             ${field('Time zone', 'timezone', `<select id="f-timezone" data-f="timezone"><option value="">Choose…</option>${zones}</select>`)}
-            ${field('Name of this device', 'hostname', text('hostname', { placeholder: 'peakroute' }), `Letters, numbers and hyphens. It is how the ${dev()} is named on the network.`, true)}
+            ${field('Name of this device', 'hostname', text('hostname', { placeholder: 'frostline' }), `Letters, numbers and hyphens. It is how the ${dev()} is named on the network.`, true)}
             </div>${actions('mode')}</form>`;
     }
 
@@ -642,7 +642,7 @@
         if (res && res.status === 409) { location.href = '/login'; return; }
         if (!res || !res.ok) { $('wiz-body').innerHTML = '<div class="form-message" role="alert">The router did not answer. Reload this page to try again.</div>'; return; }
         info = await res.json();
-        F.hostname = info.hostname || 'peakroute';
+        F.hostname = info.hostname || 'frostline';
         F.country = info.country || '';
         F.timezone = info.timezone || '';
         F.wan_port = info.suggest_wan || '';

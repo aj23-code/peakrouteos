@@ -165,7 +165,7 @@ func TestParseDump(t *testing.T) {
 func TestAClientFile(t *testing.T) {
 	got := ClientConfig(ClientParams{Name: "Anna's phone\nPostUp = reboot", PrivateKey: "PRIV=", Address: "10.8.0.2/32", DNS: "10.8.0.1", ServerPublicKey: "SERVERPUB=", PresharedKey: "PSK=",
 		AllowedIPs: []string{"192.168.1.0/24", "10.20.0.0/24"}, Endpoint: "vpn.example.com:51821", Keepalive: 25})
-	want := "# PeakRoute OS remote access: Anna's phone?PostUp = reboot\n[Interface]\nPrivateKey = PRIV=\nAddress = 10.8.0.2/32\nDNS = 10.8.0.1\n\n[Peer]\nPublicKey = SERVERPUB=\nPresharedKey = PSK=\nAllowedIPs = 192.168.1.0/24, 10.20.0.0/24\nEndpoint = vpn.example.com:51821\nPersistentKeepalive = 25\n"
+	want := "# Frostline OS remote access: Anna's phone?PostUp = reboot\n[Interface]\nPrivateKey = PRIV=\nAddress = 10.8.0.2/32\nDNS = 10.8.0.1\n\n[Peer]\nPublicKey = SERVERPUB=\nPresharedKey = PSK=\nAllowedIPs = 192.168.1.0/24, 10.20.0.0/24\nEndpoint = vpn.example.com:51821\nPersistentKeepalive = 25\n"
 	if got != want {
 		t.Fatalf("%q\nwant %q", got, want)
 	}

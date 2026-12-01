@@ -240,6 +240,38 @@ func TestTheOldSelfSignedCertificateIsReplacedByOneFromTheAuthority(t *testing.T
 	}
 }
 
+func TestAnAuthorityMadeUnderTheOldNameIsKeptAndItsCertificatesAreStillTheRouters(t *testing.T) {
+	m := lab(t, router)
+	old, oldKey, _, _ := makeCert(t, "PeakRoute OS Web CA", "PeakRoute OS", true, time.Now().Add(-time.Hour), time.Now().AddDate(9, 0, 0), nil, nil)
+	os.MkdirAll(dir(), 0755)
+	os.WriteFile(caCertPath(), old, 0644)
+	os.WriteFile(caKeyPath(), oldKey, 0600)
+	if err := m.Ensure(); err != nil {
+		t.Fatal(err)
+	}
+	// twice: what the old authority signed must not be taken for an uploaded certificate, which would never be renewed
+	if Custom() {
+		t.Fatal("a certificate from the router's old authority is taken for an uploaded one")
+	}
+	if err := m.Ensure(); err != nil {
+		t.Fatal(err)
+	}
+	if now, _ := os.ReadFile(caCertPath()); !bytes.Equal(now, old) {
+		t.Fatal("the authority the devices trust was replaced")
+	}
+	ca, _ := readCert(caCertPath())
+	if leafOf(t).CheckSignatureFrom(ca) != nil || m.Status().Mode != "builtin" {
+		t.Fatalf("%+v", m.Status())
+	}
+	// and a router with none yet makes one under the new name
+	os.Remove(caCertPath())
+	os.Remove(caKeyPath())
+	made, _, err := ensureAuthority()
+	if err != nil || made.Subject.CommonName != "Frostline OS Web CA" {
+		t.Fatalf("%v %v", made, err)
+	}
+}
+
 func TestACertificateThatIsAboutToRunOutIsRenewed(t *testing.T) {
 	m := lab(t, router)
 	m.Ensure()
@@ -379,7 +411,7 @@ func TestTheAuthorityCertificateIsPublicAndStable(t *testing.T) {
 	}
 	h := httptest.NewRecorder()
 	m.HandleAuthority(h, httptest.NewRequest(http.MethodGet, "/x", nil))
-	if h.Code != http.StatusOK || h.Header().Get("Content-Type") != "application/x-x509-ca-cert" || !strings.Contains(h.Header().Get("Content-Disposition"), "peakroute-web-ca.crt") || !bytes.Equal(h.Body.Bytes(), b) {
+	if h.Code != http.StatusOK || h.Header().Get("Content-Type") != "application/x-x509-ca-cert" || !strings.Contains(h.Header().Get("Content-Disposition"), "frostline-web-ca.crt") || !bytes.Equal(h.Body.Bytes(), b) {
 		t.Fatalf("%d %v", h.Code, h.Header())
 	}
 	if strings.Contains(h.Body.String(), "PRIVATE") {

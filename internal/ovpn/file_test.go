@@ -33,7 +33,7 @@ func TestAFileIsWrittenAndReadBack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"# PeakRoute OS OpenVPN file: Anna phone\n", "client\n", "dev tun\n", "proto udp\n", "remote vpn.example.com 1194\n", "nobind\n", "route-nopull\n",
+	for _, want := range []string{"# Frostline OS OpenVPN file: Anna phone\n", "client\n", "dev tun\n", "proto udp\n", "remote vpn.example.com 1194\n", "nobind\n", "route-nopull\n",
 		"remote-cert-tls server\n", "<ca>\n-----BEGIN CERTIFICATE-----", "<cert>\n", "<key>\n-----BEGIN EC PRIVATE KEY-----", "<tls-crypt>\n-----BEGIN OpenVPN Static key V1-----", "# peakroute-tunnel 10.98.1.2/29\n",
 		"# peakroute-networks 192.168.1.0/24,10.30.0.0/24\n"} {
 		if !strings.Contains(text, want) {

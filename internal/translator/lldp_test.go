@@ -27,7 +27,7 @@ func TestLLDPListensOnTheLANPortsOnlyAndNeverTheInternetPort(t *testing.T) {
 	cfg.LLDP = true
 	cfg.LanInterfaces = []string{"eth1", "eth2"}
 	conf := content(t, cfg, PathLLDP)
-	for _, want := range []string{"configure system interface pattern eth1,eth2\n", "configure lldp portidsubtype ifname\n", "configure system description \"PeakRoute OS\"\n"} {
+	for _, want := range []string{"configure system interface pattern eth1,eth2\n", "configure lldp portidsubtype ifname\n", "configure system description \"Frostline OS\"\n"} {
 		if !strings.Contains(conf, want) {
 			t.Errorf("missing %q in\n%s", want, conf)
 		}

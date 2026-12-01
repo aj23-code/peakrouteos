@@ -497,7 +497,7 @@ func TestSysDefaultsAndBuildMetadataSync(t *testing.T) {
 	mgr, dir := newTestManager(t)
 	sysPath := filepath.Join(dir, "sys.json")
 
-	if got := mgr.SysConfig(); got.Hostname != "peakroute-gateway" || got.OperationMode != "ROUTER" {
+	if got := mgr.SysConfig(); got.Hostname != "frostline-gateway" || got.OperationMode != "ROUTER" {
 		t.Errorf("defaults = %+v", got)
 	}
 	if _, err := os.Stat(sysPath); !os.IsNotExist(err) {

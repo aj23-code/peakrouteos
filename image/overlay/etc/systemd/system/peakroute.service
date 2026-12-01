@@ -1,5 +1,5 @@
 [Unit]
-Description=PeakRoute OS daemon
+Description=Frostline OS daemon
 After=network-pre.target peakroute-growdata.service
 Before=network.target
 

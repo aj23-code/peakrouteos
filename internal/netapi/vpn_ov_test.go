@@ -82,7 +82,7 @@ func TestSettingUpOpenVPNRemoteAccessMakesTheAuthority(t *testing.T) {
 		len(r.Clients) != 0 || r.Clients == nil || len(r.ClientRoutes) == 0 || r.Text == "" {
 		t.Fatalf("%+v", r)
 	}
-	if v.CA == nil || !strings.HasPrefix(v.CA.Subject, "PeakRoute OS VPN ") || v.CA.Revoked != 0 || v.CA.NotAfter < time.Now().AddDate(19, 0, 0).UnixMilli() || v.CA.ServerNotAfter == 0 {
+	if v.CA == nil || !strings.HasPrefix(v.CA.Subject, "Frostline OS VPN ") || v.CA.Revoked != 0 || v.CA.NotAfter < time.Now().AddDate(19, 0, 0).UnixMilli() || v.CA.ServerNotAfter == 0 {
 		t.Fatalf("%+v", v.CA)
 	}
 	e.noSecretsIn("the answer", rec.Body.String())
@@ -160,7 +160,7 @@ func TestAnOpenVPNDeviceGetsAFileOnceAndItsCertificateCanBeRevoked(t *testing.T)
 	resp := decodeInto[vpnOVClientResponse](t, rec)
 	d := e.draft().VPNSettings()
 	cl := d.OVRemote.Clients[0]
-	if resp.File == nil || resp.File.Filename != "peakroute-alec-phone.ovpn" || resp.Client.ID != "c1" || resp.Client.Address != "10.9.0.2/32" || !resp.Client.Enabled || !resp.Client.Pending ||
+	if resp.File == nil || resp.File.Filename != "frostline-alec-phone.ovpn" || resp.Client.ID != "c1" || resp.Client.Address != "10.9.0.2/32" || !resp.Client.Enabled || !resp.Client.Pending ||
 		resp.Client.NotAfter < time.Now().AddDate(4, 11, 0).UnixMilli() || resp.Client.Expiring || cl.Serial == "" {
 		t.Fatalf("%+v", resp)
 	}
@@ -305,7 +305,7 @@ func TestAnOpenVPNSiteTunnelAsTheServerMakesTheFileForTheOtherRouter(t *testing.
 	d := e.draft().VPNSettings()
 	s := d.Sites[0]
 	if resp.ID != "s1" || resp.Engine != "openvpn" || resp.Role != "server" || resp.Proto != "tcp" || resp.Remote != "router.example.com:1195" || resp.Name != "Branch" || resp.ListenPort != 1195 ||
-		resp.Address != "10.98.1.1/29" || resp.OtherAddress != "10.98.1.2/29" || !resp.Pending || resp.PublicKey != "" || resp.Status != nil || resp.File == nil || resp.File.Filename != "peakroute-tunnel-branch.ovpn" {
+		resp.Address != "10.98.1.1/29" || resp.OtherAddress != "10.98.1.2/29" || !resp.Pending || resp.PublicKey != "" || resp.Status != nil || resp.File == nil || resp.File.Filename != "frostline-tunnel-branch.ovpn" {
 		t.Fatalf("%+v", resp)
 	}
 	got, err := ovpn.Read(resp.File.Config)

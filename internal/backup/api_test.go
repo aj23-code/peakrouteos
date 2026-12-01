@@ -49,7 +49,7 @@ func TestTheBackupAPI(t *testing.T) {
 	// making one: the file comes back, named for the router and the day
 	rec := post(a.svc.HandleCreate, `{"passphrase":"`+pw+`","confirm":"`+pw+`","history":true}`)
 	if rec.Code != 200 || rec.Header().Get("Content-Type") != "application/octet-stream" || rec.Header().Get("Cache-Control") != "no-store" ||
-		rec.Header().Get("Content-Disposition") != `attachment; filename="peakroute-alpha-2026-10-11.prbackup"` {
+		rec.Header().Get("Content-Disposition") != `attachment; filename="frostline-alpha-2026-10-11.prbackup"` {
 		t.Fatalf("%d %v", rec.Code, rec.Header())
 	}
 	file := rec.Body.Bytes()

@@ -141,7 +141,7 @@ func (m *Manager) HandleAuthority(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/x-x509-ca-cert")
-	w.Header().Set("Content-Disposition", `attachment; filename="peakroute-web-ca.crt"`)
+	w.Header().Set("Content-Disposition", `attachment; filename="frostline-web-ca.crt"`)
 	w.Header().Set("Cache-Control", "no-store")
 	w.Write(b)
 }

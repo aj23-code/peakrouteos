@@ -48,8 +48,11 @@ func EnableDevPaths(dir string) {
 }
 
 const (
-	org          = "PeakRoute OS"
-	caCommonName = "PeakRoute OS Web CA"
+	org          = "Frostline OS"
+	caCommonName = "Frostline OS Web CA"
+	// legacyOrg names the authority a router made before the product was renamed. It keeps that authority (devices trust it), so
+	// what it signed is still the router's own certificate.
+	legacyOrg = "PeakRoute OS"
 
 	leafYears    = 1
 	caYears      = 10
@@ -316,7 +319,7 @@ func (m *Manager) issue() error {
 		return err
 	}
 	now := time.Now()
-	cn := "PeakRoute OS"
+	cn := org
 	if len(dns) > 1 {
 		cn = dns[1] // the first is "localhost"
 	}
@@ -386,7 +389,7 @@ func Custom() bool {
 	if err != nil {
 		return false
 	}
-	if len(c.Issuer.Organization) == 0 || c.Issuer.Organization[0] != org {
+	if len(c.Issuer.Organization) == 0 || (c.Issuer.Organization[0] != org && c.Issuer.Organization[0] != legacyOrg) {
 		return true
 	}
 	return false

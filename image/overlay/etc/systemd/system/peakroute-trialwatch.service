@@ -1,5 +1,5 @@
 [Unit]
-Description=PeakRoute OS: go back to the kept version if this one is not kept in time
+Description=Frostline OS: go back to the kept version if this one is not kept in time
 ConditionKernelCommandLine=peakroute.trial=1
 After=local-fs.target
 

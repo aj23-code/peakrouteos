@@ -1489,12 +1489,17 @@ Ports.
 
 ## 7b2. The look and the name (2026-11-30)
 
-- **Name:** people read **Frostline OS** and **Frostline AP** (`Core.product()`, page texts, server messages). Identifiers and
-  anything with behaviour keep `PeakRoute`/`peakroute`: Go module, binaries, services, folders, `/etc/peakroute`, bundle and release
-  file names and repository, backup file names, the default host name, certificate subjects (so "PeakRoute OS Web CA" still shows
-  under Certificates and the VPN authority), generated file headers (VPN files, configuration comments), the LLDP description, the
-  syslog test message, daemon log lines and unit descriptions (shown under System logs), the console banner and boot menu, release
-  titles and notes, and the docs. `web/web_test.go` fails if `PeakRoute` returns to a template or script.
+- **Name:** people read **Frostline OS** and **Frostline AP**: pages, server messages, downloaded file names (backup, web
+  authority, VPN files), new certificate authorities, the default host name, daemon log lines and unit descriptions, the console
+  banner, the boot menu (new images only), the LLDP description, the syslog test message and release titles and notes. Identifiers
+  and anything with behaviour keep `PeakRoute`/`peakroute`: Go module, binaries, services, folders, `/etc/peakroute`, update bundle
+  names, signatures and repository, partition and file system labels, kernel and U-Boot variables, the headers of generated
+  configuration files, the hint lines in OpenVPN files, the syslog application name and User-Agents, and the docs. Renaming those
+  was considered and not chosen (2026-11-30). `web/web_test.go` fails if `PeakRoute` returns to a template or script.
+- **Existing devices:** a web or VPN authority already made keeps its old name until it is replaced (devices trust it).
+  `internal/cert` counts `legacyOrg` as the router's own; without that, its certificates would pass for uploaded ones and stop being
+  renewed. A web authority made *after* the rename and then run by an older version (a rollback) looks uploaded to that version.
+  The image's `/etc/hostname` is now `frostline`: a device that never saved a name of its own takes it with the update.
 - **Look:** translucent "glass" panes over a soft coloured ground, line icons (no emoji). Colours are variables in `style.css`, for
   dark (`:root`) and light (`:root[data-theme="light"]`). `theme.js` (in every page's head) follows the system until the switch is
   used; the choice is kept in the browser, and choosing what the system shows follows it again. Charts read their ink from the

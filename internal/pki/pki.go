@@ -113,7 +113,7 @@ func NewCA(cn string, now time.Time) (cert, key string, err error) {
 	}
 	tpl := &x509.Certificate{
 		SerialNumber:          sn,
-		Subject:               pkix.Name{CommonName: cn, Organization: []string{"PeakRoute OS"}},
+		Subject:               pkix.Name{CommonName: cn, Organization: []string{"Frostline OS"}},
 		NotBefore:             now.Add(-time.Hour),
 		NotAfter:              now.AddDate(CAYears, 0, 0),
 		IsCA:                  true,
@@ -170,7 +170,7 @@ func Issue(caCert, caKey, cn string, server bool, now time.Time) (cert, key stri
 	}
 	tpl := &x509.Certificate{
 		SerialNumber:          sn,
-		Subject:               pkix.Name{CommonName: cn, Organization: []string{"PeakRoute OS"}},
+		Subject:               pkix.Name{CommonName: cn, Organization: []string{"Frostline OS"}},
 		NotBefore:             now.Add(-time.Hour),
 		NotAfter:              now.AddDate(years, 0, 0),
 		KeyUsage:              x509.KeyUsageDigitalSignature,

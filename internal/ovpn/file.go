@@ -63,7 +63,7 @@ func Write(p Params) (string, error) {
 		return "", errors.New("the address to connect to is not one")
 	}
 	var b strings.Builder
-	b.WriteString("# PeakRoute OS OpenVPN file")
+	b.WriteString("# Frostline OS OpenVPN file")
 	if p.Name != "" {
 		b.WriteString(": " + comment(p.Name))
 	}

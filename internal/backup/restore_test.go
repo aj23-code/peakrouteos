@@ -130,7 +130,7 @@ func backupOf(t *testing.T, r *router, history bool) []byte {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if name != "peakroute-"+r.mgr.NetworkConfig().Hostname+"-2026-10-11.prbackup" {
+	if name != "frostline-"+r.mgr.NetworkConfig().Hostname+"-2026-10-11.prbackup" {
 		t.Fatalf("%s", name)
 	}
 	return data

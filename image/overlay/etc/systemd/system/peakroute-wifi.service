@@ -1,5 +1,5 @@
 [Unit]
-Description=PeakRoute OS Wi-Fi access points
+Description=Frostline OS Wi-Fi access points
 ConditionPathExistsGlob=/etc/peakroute/hostapd/*.conf
 After=network.target networking.service
 

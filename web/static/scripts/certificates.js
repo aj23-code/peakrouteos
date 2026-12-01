@@ -100,7 +100,7 @@ window.CertificatesModule = (function () {
                 <dt>Valid until</dt><dd>${expiryHtml(a)}</dd>
                 <dt>Fingerprint</dt><dd>${code(a.fingerprint)}</dd>
             </dl>` : '<p class="form-hint">It is made when you download it.</p>'}
-            <div class="form-actions"><a class="cfg-btn cfg-btn--primary" href="/api/v1/certificates/authority.crt" download="peakroute-web-ca.crt">Download the authority's certificate</a></div>
+            <div class="form-actions"><a class="cfg-btn cfg-btn--primary" href="/api/v1/certificates/authority.crt" download="frostline-web-ca.crt">Download the authority's certificate</a></div>
             <details class="vpn-details"><summary>How to install it</summary>
                 <dl class="vpn-dl">
                     <dt>Windows</dt><dd>Open the file, <em>Install Certificate</em>, <em>Local Machine</em> (or <em>Current User</em>), put it in <em>Trusted Root Certification Authorities</em>.</dd>

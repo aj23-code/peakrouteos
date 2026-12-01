@@ -675,7 +675,7 @@ func fileName(name string) string {
 	if s == "" {
 		s = "client"
 	}
-	return "peakroute-" + s + ".conf"
+	return "frostline-" + s + ".conf"
 }
 
 // clientFile writes the file a client imports. private is the client's private key ("" when it is the device's own and unknown here:

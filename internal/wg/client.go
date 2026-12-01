@@ -27,7 +27,7 @@ func ClientConfig(p ClientParams) string {
 		}
 		return r
 	}, p.Name)
-	fmt.Fprintf(&b, "# PeakRoute OS remote access: %s\n", name)
+	fmt.Fprintf(&b, "# Frostline OS remote access: %s\n", name)
 	b.WriteString("[Interface]\n")
 	fmt.Fprintf(&b, "PrivateKey = %s\n", p.PrivateKey)
 	fmt.Fprintf(&b, "Address = %s\n", p.Address)

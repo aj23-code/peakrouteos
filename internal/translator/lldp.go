@@ -37,7 +37,7 @@ func renderLLDP(cfg config.NetworkConfig) (string, bool) {
 	var b strings.Builder
 	b.WriteString("# Written by PeakRoute OS from Ports, Neighbours. Do not edit: this file is rewritten on every commit.\n")
 	fmt.Fprintf(&b, "configure system interface pattern %s\n", strings.Join(ports, ","))
-	b.WriteString("configure system description \"PeakRoute OS\"\n")
+	b.WriteString("configure system description \"Frostline OS\"\n")
 	b.WriteString("configure lldp portidsubtype ifname\n")
 	return b.String(), true
 }

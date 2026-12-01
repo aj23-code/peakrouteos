@@ -262,7 +262,7 @@ cp "${OUT_DIR}/${BOARD}.dtb" "${FIT_DIR}/board.dtb"
 cat > "${FIT_DIR}/image.its" << ITS
 /dts-v1/;
 / {
-    description = "PeakRoute AP ${VERSION} for the UniFi U6+";
+    description = "Frostline AP ${VERSION} for the UniFi U6+";
     #address-cells = <1>;
     images {
         kernel-1 {
@@ -297,7 +297,7 @@ cat > "${FIT_DIR}/image.its" << ITS
     configurations {
         default = "config-1";
         config-1 {
-            description = "PeakRoute AP";
+            description = "Frostline AP";
             kernel = "kernel-1";
             ramdisk = "ramdisk-1";
             fdt = "fdt-1";

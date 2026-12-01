@@ -405,5 +405,5 @@ func FileName(hostname string, t time.Time) string {
 	if name == "" {
 		name = "router"
 	}
-	return fmt.Sprintf("peakroute-%s-%s.prbackup", name, t.Format("2006-01-02"))
+	return fmt.Sprintf("frostline-%s-%s.prbackup", name, t.Format("2006-01-02"))
 }

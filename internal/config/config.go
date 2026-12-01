@@ -182,7 +182,7 @@ const (
 	stagedNetFile   = "network.json.staged"
 	sysFile         = "sys.json"
 	configuredFlag  = "configured" // exists once first-run setup has completed
-	hostnameDefault = "peakroute-gateway"
+	hostnameDefault = "frostline-gateway"
 )
 
 // ErrAlreadyConfigured is returned by SetupAdmin once first-run setup has completed.

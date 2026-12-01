@@ -176,7 +176,7 @@ func TestCollectingFromARouter(t *testing.T) {
 	if _, err := Collect(Source{ConfigDir: t.TempDir(), CertDir: t.TempDir(), Now: when}); err == nil {
 		t.Fatal("a backup of nothing")
 	}
-	for in, want := range map[string]string{"Gate Way.home": "peakroute-gate-way-home-2026-10-11.prbackup", "": "peakroute-router-2026-10-11.prbackup", "../../etc": "peakroute-etc-2026-10-11.prbackup", "ÄÖ": "peakroute-router-2026-10-11.prbackup", "a/b\\c": "peakroute-abc-2026-10-11.prbackup"} {
+	for in, want := range map[string]string{"Gate Way.home": "frostline-gate-way-home-2026-10-11.prbackup", "": "frostline-router-2026-10-11.prbackup", "../../etc": "frostline-etc-2026-10-11.prbackup", "ÄÖ": "frostline-router-2026-10-11.prbackup", "a/b\\c": "frostline-abc-2026-10-11.prbackup"} {
 		if got := FileName(in, when); got != want {
 			t.Errorf("%q: %q want %q", in, got, want)
 		}
