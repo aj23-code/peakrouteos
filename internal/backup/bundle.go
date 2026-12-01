@@ -262,7 +262,7 @@ func Decode(data []byte) (*Bundle, error) {
 		return nil, fmt.Errorf("the backup has an unknown layout (%d)", m.Format)
 	}
 	if m.Schema > SchemaVersion {
-		return nil, fmt.Errorf("this backup was made by a newer version of PeakRoute OS (settings version %d, this router understands %d); update this router first", m.Schema, SchemaVersion)
+		return nil, fmt.Errorf("this backup was made by a newer version of Frostline OS (settings version %d, this router understands %d); update this router first", m.Schema, SchemaVersion)
 	}
 	if m.Schema < 1 {
 		return nil, errDamaged

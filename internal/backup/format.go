@@ -40,7 +40,7 @@ const headerLen = 8 + 4 + saltLen + chacha20poly1305.NonceSizeX
 var ErrWrongPassphrase = errors.New("the passphrase is wrong, or the file is damaged")
 
 // ErrNotABackup is for a file that is not one of ours.
-var ErrNotABackup = errors.New("that is not a PeakRoute OS backup file")
+var ErrNotABackup = errors.New("that is not a Frostline OS backup file")
 
 // CheckPassphrase says whether a passphrase is acceptable for a new backup.
 func CheckPassphrase(p string) error {
@@ -87,7 +87,7 @@ func Open(data []byte, pass string) ([]byte, error) {
 	}
 	if v := data[8]; v != FormatVersion {
 		if v > FormatVersion {
-			return nil, fmt.Errorf("this backup was made by a newer version of PeakRoute OS (file format %d); update this router first", v)
+			return nil, fmt.Errorf("this backup was made by a newer version of Frostline OS (file format %d); update this router first", v)
 		}
 		return nil, fmt.Errorf("this backup has an old file format (%d) that is not understood", v)
 	}

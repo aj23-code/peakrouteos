@@ -27,7 +27,7 @@ func main() {
 	notHere := c.RequireAuth(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusConflict)
-		json.NewEncoder(w).Encode(map[string]string{"error": "This is PeakRoute AP, an access point: that belongs to a router."})
+		json.NewEncoder(w).Encode(map[string]string{"error": "This is Frostline AP, an access point: that belongs to a router."})
 	})
 	for _, p := range routerAPIs {
 		c.Mux.HandleFunc(p, notHere)

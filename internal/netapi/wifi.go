@@ -644,7 +644,7 @@ func (a *API) HandleWifiStation(w http.ResponseWriter, r *http.Request) {
 			// the adapter is the internet port now (a cable port that was it is left unassigned); the connection cannot keep what
 			// Wi-Fi cannot do
 			if c.WanVlan > 0 || c.WanKind() == config.WanPPPoE {
-				return config.ValidationError{{Field: "role", Message: "the internet connection uses a VLAN or PPPoE, which cannot run over Wi-Fi: change it on the Network page first"}}
+				return config.ValidationError{{Field: "role", Message: "the internet connection uses a VLAN or PPPoE, which cannot run over Wi-Fi: change it on the Internet page first"}}
 			}
 			c.WanInterface = name
 			kept := c.LanInterfaces[:0:0]

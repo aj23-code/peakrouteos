@@ -242,7 +242,7 @@ func (a *API) apStatus(ctx context.Context, active config.NetworkConfig) apStatu
 func RouterOnly(isAP func() bool, h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if isAP() {
-			writeJSON(w, http.StatusConflict, errorBody{Error: "This device is an access point: that belongs to a router. Change the mode on System, Operation mode."})
+			writeJSON(w, http.StatusConflict, errorBody{Error: "This device is an access point: that belongs to a router. Change the mode on the Operation mode page."})
 			return
 		}
 		h(w, r)

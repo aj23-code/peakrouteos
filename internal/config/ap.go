@@ -62,7 +62,7 @@ func (c NetworkConfig) APSettings() APConfig {
 func (c NetworkConfig) IsAP() bool { return c.AP != nil && c.AP.Enabled }
 
 // APOnlyMessage is why the access point build (cmd/peakroute-ap) refuses the settings of a router.
-const APOnlyMessage = "this is PeakRoute AP: it can only be an access point (the router is a separate build)"
+const APOnlyMessage = "this is Frostline AP: it can only be an access point (the router is a separate build)"
 
 // RequireAP is the access point build's check of settings before they are applied: it has no router in it.
 func RequireAP(c NetworkConfig) error {

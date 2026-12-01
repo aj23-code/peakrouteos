@@ -1742,3 +1742,7 @@ every future page works on every screen automatically.
     width.
   - Checked with made-up API answers in a browser and by `web/web_test.go`; **not on the router or against a real `-dev` daemon.** Left
     as they are: Clients and Ports still scroll sideways at 1024 px; the review's low and consistency items.
+
+- **Server messages say Frostline (2026-11-30).** The messages a person reads in the web interface (the access point refusing a router's
+  settings or pages, backup files that cannot be opened, an update for another product) name Frostline, and two point at the pages as
+  the new menu names them (the Operation mode page, the Internet page). File names, formats and identifiers are unchanged.

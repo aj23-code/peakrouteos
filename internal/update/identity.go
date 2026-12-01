@@ -46,12 +46,12 @@ func (id Identity) valid() bool {
 	return namePart.MatchString(id.Product) && namePart.MatchString(id.Board)
 }
 
-// Describe names the identity for a person: "the router for x86 machines", "PeakRoute AP for the ubnt-u6plus".
+// Describe names the identity for a person: "the router for a generic machine", "Frostline AP for the ubnt-u6plus".
 func (id Identity) Describe() string {
 	id = id.withDefaults()
 	product := "the router"
 	if id.Product == ProductAP {
-		product = "PeakRoute AP"
+		product = "Frostline AP"
 	} else if id.Product != ProductRouter {
 		product = id.Product
 	}
