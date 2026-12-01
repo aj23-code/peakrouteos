@@ -70,6 +70,12 @@ window.DHCPServerModule = (function () {
         </section>`;
     }
 
+    // an edited field is no longer wrong until it is saved again
+    function clearFieldError(input) {
+        input.removeAttribute('aria-invalid');
+        input.closest('.form-field')?.querySelector('.field-error')?.remove();
+    }
+
     function renderAll() {
         const list = $('dhcpsrv-list');
         if (!list) return;
@@ -181,7 +187,7 @@ window.DHCPServerModule = (function () {
     function resvHtml() {
         const reservedMacs = new Set(resv.rows.map(r => r.mac.trim().toLowerCase().replace(/-/g, ':')));
         const options = resv.devices.filter(d => !reservedMacs.has((d.mac_address || '').toLowerCase()))
-            .map(d => `<option value="${escapeHtml(d.mac_address)}">${escapeHtml(d.hostname && d.hostname !== 'Unknown Device' ? d.hostname : d.mac_address)} \u00b7 ${escapeHtml(d.ip_address)}</option>`).join('');
+            .map(d => `<option value="${escapeHtml(d.mac_address)}">${escapeHtml(deviceName(d) || d.mac_address)} \u00b7 ${escapeHtml(d.ip_address)}</option>`).join('');
         const dirty = resvDirty();
         const rows = resv.rows.map((r, i) => {
             const net = networkOf(r.ip);
@@ -290,6 +296,7 @@ window.DHCPServerModule = (function () {
             if (i === undefined || !f) return;
             resv.rows[Number(i)][f] = e.target.value;
             delete resv.errors[`reservations[${i}].${f}`];
+            clearFieldError(e.target);
             const dirty = resvDirty();
             $('resv-save').disabled = !dirty || resvLocked();
             $('resv-reset').disabled = !dirty || resvLocked();
@@ -302,7 +309,7 @@ window.DHCPServerModule = (function () {
         box.addEventListener('change', (e) => {
             if (e.target.id !== 'resv-pick' || !e.target.value) return;
             const d = resv.devices.find(x => (x.mac_address || '').toLowerCase() === e.target.value.toLowerCase());
-            if (d) { prefill = { mac: d.mac_address, ip: d.ip_address, hostname: d.hostname }; addPrefill(); }
+            if (d) { prefill = { mac: d.mac_address, ip: d.ip_address, hostname: d.hostname, nickname: d.nickname }; addPrefill(); }
             renderResv();
             focusRow();
         });
@@ -360,6 +367,7 @@ window.DHCPServerModule = (function () {
             if (!c || !field || field === 'enabled') return;
             c.form[field] = e.target.value;
             c.errors[field] = '';
+            clearFieldError(e.target);
             const card = e.target.closest('.card');
             const dirty = isDirty(c);
             card.querySelector('[data-save]').disabled = !dirty || busy || !editable;

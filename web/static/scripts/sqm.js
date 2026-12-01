@@ -136,7 +136,7 @@ window.SQMModule = (function () {
         const links = (data.links || []).map(l => `<option value="${escapeHtml(l.value)}"${form.link === l.value ? ' selected' : ''}>${escapeHtml(l.label)}</option>`).join('');
         const err = (k) => (errors[k] ? `<p class="field-error">${escapeHtml(errors[k])}</p>` : '');
         const d = dirty();
-        box.innerHTML = `<section class="card" id="sqm-section">
+        redraw(box, `<section class="card" id="sqm-section">
             <div class="net-card-head"><h2>Smart queue management</h2>${data.pending ? '<span class="tag tag-draft">Draft</span>' : ''}${data.running ? '<span class="tag tag-ok">On</span>' : '<span class="tag">Off</span>'}</div>
             <p class="form-hint">Keeps calls, games and web pages quick while something else is downloading or uploading. Without it a full line queues packets for hundreds of milliseconds at your provider; this makes the router hold the queue instead, short and fair. It works best set a little below the speed your line really delivers.</p>
             <label class="toggle toggle--block"><input type="checkbox" data-sqm="enabled"${on ? ' checked' : ''}${lock ? ' disabled' : ''}><span><strong>Shape the internet connection</strong><span class="form-hint">Off: nothing is changed on the connection.</span></span></label>
@@ -172,7 +172,7 @@ window.SQMModule = (function () {
                 <button type="button" class="cfg-btn cfg-btn--ghost" id="sqm-reset"${busy || !d ? ' disabled' : ''}>Reset</button>
                 <button type="button" class="cfg-btn cfg-btn--primary" id="sqm-save"${lock || !d ? ' disabled' : ''}>Save to draft</button>
             </div>
-        </section>`;
+        </section>`);
     }
 
     async function load(keepForm) {

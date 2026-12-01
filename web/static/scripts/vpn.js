@@ -102,13 +102,13 @@ window.VPNModule = (function () {
         const nets = (data.local_networks || []).map(n => `${escapeHtml(n.name)} ${code(n.prefix)}`).join(', ') || 'none';
         if (s.engine === 'openvpn') {
             if (s.role === 'client') {
-                return `<details class="vpn-details"><summary>Details</summary><dl class="vpn-dl">
+                return `<details class="vpn-details" data-keep="${escapeHtml(s.id)}"><summary>Details</summary><dl class="vpn-dl">
                     <dt>Connects to</dt><dd>${code(s.remote)} <span class="form-hint">(${escapeHtml((s.proto || '').toUpperCase())})</span></dd>
                     ${s.address ? `<dt>Its address in the tunnel</dt><dd>${code(s.address)}</dd>` : ''}
                     <dt>Certificate</dt><dd>${s.cert_expires ? `valid until ${escapeHtml(dateOf(s.cert_expires))}${s.cert_expires < Date.now() + 60 * 864e5 ? ' <span class="net-warn">Ask the other router for a new file before then.</span>' : ''}` : 'unknown'}</dd>
                 </dl></details>`;
             }
-            return `<details class="vpn-details"><summary>Settings for the other router</summary><dl class="vpn-dl">
+            return `<details class="vpn-details" data-keep="${escapeHtml(s.id)}"><summary>Settings for the other router</summary><dl class="vpn-dl">
                 <dt>What it needs</dt><dd>The file made for it when you added the tunnel (or pressed <em>New file for the other router</em>). It holds the keys, the address to connect to and the networks to send here.</dd>
                 <dt>Connects to</dt><dd>${code(s.remote || '')} <span class="form-hint">(${escapeHtml((s.proto || '').toUpperCase())})</span></dd>
                 <dt>Its address in the tunnel</dt><dd>${code(s.other_address || '')} <span class="form-hint">(this router has ${escapeHtml(s.address)})</span></dd>
@@ -116,7 +116,7 @@ window.VPNModule = (function () {
             </dl></details>`;
         }
         const where = data.wan_address ? `${code(data.wan_address + ':' + s.listen_port)}` : `this router's internet address, port ${code(String(s.listen_port))}`;
-        return `<details class="vpn-details"><summary>Settings for the other router</summary>
+        return `<details class="vpn-details" data-keep="${escapeHtml(s.id)}"><summary>Settings for the other router</summary>
             <dl class="vpn-dl">
                 <dt>This router's public key</dt><dd>${code(s.public_key)}</dd>
                 <dt>Connect to</dt><dd>${where}${s.endpoint ? ' <span class="form-hint">(this router calls the other one too; either side can start)</span>' : ''}</dd>
@@ -591,8 +591,8 @@ window.VPNModule = (function () {
                 remoteSectionHtml('openvpn') + (remoteEd && remoteEd.engine === 'openvpn' ? remoteEditorHtml() : '') + devicesCardHtml('openvpn') + (deviceEd && deviceEd.engine === 'openvpn' ? deviceEditorHtml() : '') +
                 (fileShown && fileShown.kind !== 'peer' ? fileCardHtml() : '') + caCardHtml();
         }
-        $('vpn-body').innerHTML = tabsHtml() + body +
-            (!editable() ? '<p class="form-hint">A change is being applied or waits for confirmation: this page cannot be edited right now.</p>' : '');
+        redraw($('vpn-body'), tabsHtml() + body +
+            (!editable() ? '<p class="form-hint">A change is being applied or waits for confirmation: this page cannot be edited right now.</p>' : ''));
     }
 
     async function load() {
@@ -726,11 +726,13 @@ window.VPNModule = (function () {
         showMessage('');
         data = null; siteEd = remoteEd = deviceEd = null; fileShown = null; secretShown = null; confirmDelete = null; busy = false;
         load();
-        // who is connected changes by itself: look again now and then (not while something is being edited)
+        // who is connected changes by itself: look again now and then (not while something is being edited, or while a file that is
+        // shown only once is on screen: drawing the page again would drop the text being selected in it)
+        const inUse = () => anyEditor() || busy || fileShown;
         timer = setInterval(async () => {
-            if (anyEditor() || busy) return;
+            if (inUse()) return;
             const res = await apiFetch('/api/v1/vpn');
-            if (res && res.ok && !anyEditor() && !busy) { data = await res.json(); render(); }
+            if (res && res.ok && !inUse()) { data = await res.json(); render(); }
         }, 10000);
         return () => { clearInterval(timer); timer = null; fileShown = null; secretShown = null; };
     }

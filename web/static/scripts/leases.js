@@ -40,7 +40,8 @@ window.DHCPModule = (function () {
         if (c.static) main = `<span class="tag" title="This device has an address of its own: it did not ask this router for one">Static</span>` + (shown ? ` ${main}` : '');
         const label = escapeHtml(shown || c.mac_address);
         // the name opens the device's own page; a device with no name of its own is opened by its hardware address
-        main = `<a href="#device/${mac}" class="client-link" title="Open this device's page">${main || escapeHtml(c.mac_address)}</a>`;
+        if (!shown) main += (main ? ' ' : '') + escapeHtml(c.mac_address);
+        main = `<a href="#device/${mac}" class="client-link" title="Open this device's page">${main}</a>`;
         // blocked on its page (Block this device)
         if (c.block_change === 'added') main += ' <span class="tag tag-draft">Block in draft</span>';
         else if (c.block_change === 'removed') main += ' <span class="tag tag-draft">Unblock in draft</span>';
@@ -215,11 +216,11 @@ window.DHCPModule = (function () {
         if (!tbody || (editingMac && !force)) return;
 
         if (!leases || leases.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="8" class="table-placeholder">No devices have an address from this router yet.</td></tr>`;
+            redraw(tbody, `<tr><td colspan="8" class="table-placeholder">No devices have an address from this router yet.</td></tr>`);
             return;
         }
 
-        tbody.innerHTML = leases.map(c => `
+        redraw(tbody, leases.map(c => `
         <tr${c.status === 'offline' ? ' class="row-offline"' : ''}>
         <td>${statusHtml(c)}</td>
         ${nameCell(c)}
@@ -230,7 +231,7 @@ window.DHCPModule = (function () {
         <td>${formatBytes(c.total_bytes || 0)}</td>
         ${removeCell(c)}
         </tr>
-        `).join('');
+        `).join(''));
     }
 
     function init() {

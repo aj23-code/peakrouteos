@@ -2,7 +2,7 @@
 
 Living notes for the eventual documentation. Updated with every meaningful change, so it
 records what the system does, why it is built that way, and what was learned on the way.
-`TODO.md` is the work list; this file is the knowledge. Last updated: 2026-11-27.
+`TODO.md` is the work list; this file is the knowledge. Last updated: 2026-11-30.
 
 > Status: alpha. A router appliance OS (Debian base) with a Go daemon and web UI. The daemon is
 > a monitoring dashboard plus a safe configuration pipeline that is being built (see section 7).
@@ -1726,3 +1726,19 @@ every future page works on every screen automatically.
   a booted image.** Not covered: a new image numbering an existing account differently (files in the slot owned by it would show the
   other id).
 
+
+- **Fixes from the web UI review (2026-11-30).** The high and medium product bugs. Rules for new page code:
+  - A list that is drawn again while someone may be using it (a timer, a status poll) goes through `redraw(box, html)` in `app.js`, not
+    `innerHTML`: it keeps keyboard focus and open folds, and does nothing when nothing changed. Controls in a row need the row's id in a
+    `data-` attribute; a `<details>` needs `data-keep`. The VPN page also stops refreshing while a one-time key file is on screen.
+  - What a device is called: `deviceName(lease)` (nickname first). Sizes: `formatBytes` (1024-based) everywhere on router pages.
+  - A page whose message line is at the top calls `revealMessage` (Settings, DNS, Firewall rules, Certificates, Internet).
+  - The commit and trial banners are pinned together (`.banner-stack`), each on an opaque ground under its tint.
+  - Also fixed: Overview counted offline devices as connected; logged packets to a device showed its own port on the other end; a missing
+    device's page kept the last one's status; the failover form dropped invalid input silently and the preferred connection could be
+    unticked to no effect (now locked: tick the other one); Internet "Save to draft" went grey for a non-number without saying why; the
+    factory reset password stayed after leaving the page; System logs did not notice an ended session or a failure; Updates showed an
+    error in the wrong card; layout of the Clients and Network devices tables, tick-box hints, and the Clients and Ports pages at phone
+    width.
+  - Checked with made-up API answers in a browser and by `web/web_test.go`; **not on the router or against a real `-dev` daemon.** Left
+    as they are: Clients and Ports still scroll sideways at 1024 px; the review's low and consistency items.

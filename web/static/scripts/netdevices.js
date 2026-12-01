@@ -79,14 +79,13 @@ window.NetDevicesModule = (function () {
                 <div class="ddns-status">${statusHtml(d)}</div>
                 ${d.description ? `<div class="form-hint fw-text">${escapeHtml(d.system_name ? d.system_name + ' · ' : '')}${escapeHtml(d.description)}</div>` : ''}
                 ${v2c && d.enabled ? '<div class="form-hint">SNMP version 2c sends its community in clear text on the network; version 3 does not.</div>' : ''}
-                ${apTrusted ? `<div class="form-hint">Certificate trusted: <code>${escapeHtml(d.ap.fingerprint.slice(0, 16))}…</code></div>` : ''}
-                ${shown ? portsHtml(d) : ''}</div>
+                ${apTrusted ? `<div class="form-hint">Certificate trusted: <code>${escapeHtml(d.ap.fingerprint.slice(0, 16))}…</code></div>` : ''}</div>
             <div class="fw-actions">
                 <button type="button" class="cfg-btn cfg-btn--ghost nd-ports" data-id="${id}">${shown ? 'Hide ports' : 'Ports'}</button>
                 <button type="button" class="cfg-btn cfg-btn--ghost nd-poll" data-id="${id}"${busy || !d.enabled ? ' disabled' : ''}>Read now</button>
                 <button type="button" class="cfg-btn cfg-btn--ghost nd-edit" data-id="${id}"${lock ? ' disabled' : ''}>Edit</button>
                 <button type="button" class="cfg-btn cfg-btn--danger nd-delete" data-id="${id}"${lock ? ' disabled' : ''}>${confirmDelete === d.id ? 'Click again' : 'Delete'}</button>
-            </div></div>`;
+            </div>${shown ? `<div class="netdev-ports">${portsHtml(d)}</div>` : ''}</div>`;
     }
 
     function listHtml() {
@@ -157,7 +156,7 @@ window.NetDevicesModule = (function () {
 
     function render() {
         if (!data) return;
-        $('netdev-body').innerHTML = listHtml() + (editing ? editorHtml() : '');
+        redraw($('netdev-body'), listHtml() + (editing ? editorHtml() : ''));
     }
 
     // ---------------------------------------------------------------- loading and saving

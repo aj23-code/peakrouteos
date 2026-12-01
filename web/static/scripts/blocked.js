@@ -14,7 +14,7 @@ window.BlockedModule = (function () {
     function render() {
         const box = $('blocked-body');
         if (!box) return;
-        if (!data || !data.devices.length) { box.innerHTML = ''; return; }
+        if (!data || !data.devices.length) { redraw(box, ''); return; }
         const lock = busy || !data.editable;
         const rows = data.devices.map(d => {
             const state = d.pending === 'added' ? '<span class="tag tag-draft">Block in draft</span>' : d.pending === 'removed' ? '<span class="tag tag-draft">Unblock in draft</span>' : '<span class="tag tag-warn">Blocked</span>';
@@ -23,11 +23,11 @@ window.BlockedModule = (function () {
                 <div class="fw-main"><div class="fw-name"><strong>${escapeHtml(d.name || d.mac)}</strong> ${state}</div><div class="form-hint fw-text"><code>${escapeHtml(d.mac)}</code></div></div>
                 <div class="fw-actions"><button type="button" class="cfg-btn cfg-btn--ghost blocked-set" data-mac="${escapeHtml(d.mac)}" data-to="${to ? '1' : ''}"${lock ? ' disabled' : ''}>${to ? 'Keep it blocked' : d.pending === 'added' ? 'Cancel' : 'Unblock'}</button></div></div>`;
         }).join('');
-        box.innerHTML = `<section class="card">
+        redraw(box, `<section class="card">
             <div class="net-card-head"><h2>Blocked devices</h2><span class="tag">${data.devices.length}</span></div>
             <p class="form-hint">These cannot reach the internet or your other networks, whatever the rules above say. They stay connected to their own network. Block a device on its page (Clients).</p>
             ${error ? `<div class="form-message" role="alert">${escapeHtml(error)}</div>` : ''}
-            <div class="fw-list">${rows}</div></section>`;
+            <div class="fw-list">${rows}</div></section>`);
     }
 
     async function load() {

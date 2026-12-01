@@ -22,13 +22,6 @@ window.DevicePage = (function () {
 
     // ---------------------------------------------------------------- formatting
 
-    function bytesText(n) {
-        if (!n) return '0 B';
-        const u = ['B', 'KB', 'MB', 'GB', 'TB'];
-        let i = 0, v = n;
-        while (v >= 1000 && i < u.length - 1) { v /= 1000; i++; }
-        return (v >= 100 || i === 0 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2)) + ' ' + u[i];
-    }
     function rateText(bps) {
         if (bps < 1) return '0 bit/s';
         if (bps < 1e3) return bps.toFixed(0) + ' bit/s';
@@ -127,7 +120,7 @@ window.DevicePage = (function () {
             rows.push(row('Connected by', 'Not known'));
             if (sw) rows.push(...switchRows(sw));
         }
-        rows.push(row('Used through the router', `${bytesText(d.total_bytes)} since it was first counted`));
+        rows.push(row('Used through the router', `${formatBytes(d.total_bytes)} since it was first counted`));
         $('dev-connection').innerHTML = rows.join('');
         renderEvents();
     }
@@ -151,24 +144,38 @@ window.DevicePage = (function () {
     function renderEvents() {
         const ul = $('dev-events');
         const ev = (detail && detail.events) || [];
-        if (detail && !detail.history_kept) { ul.innerHTML = '<li class="form-hint">The history is not kept on this system.</li>'; return; }
-        ul.innerHTML = ev.length
+        if (detail && !detail.history_kept) { redraw(ul, '<li class="form-hint">The history is not kept on this system.</li>'); return; }
+        redraw(ul, ev.length
             ? ev.slice(0, 12).map(e => `<li>${escapeHtml(whenText(e.at))} <span class="form-hint">${eventText(e)}</span></li>`).join('')
-            : '<li class="form-hint">Nothing has been recorded for this device yet: changes are written from now on.</li>';
+            : '<li class="form-hint">Nothing has been recorded for this device yet: changes are written from now on.</li>');
+    }
+
+    // what says how the device is now, or belongs to the chart's window: nothing of it may stay for a device that is not there
+    function clearNotes() {
+        $('dev-status').textContent = '';
+        $('dev-status').className = 'tag';
+        ['dev-presence-note', 'dev-strip-from', 'dev-strip-to', 'dev-conn-note', 'dev-dns-note', 'dev-fw-note'].forEach(id => { $(id).textContent = ''; });
+        $('dev-hover').innerHTML = '&nbsp;';
     }
 
     async function loadDetail() {
-        const res = await apiFetch('/api/v1/clients/' + encodeURIComponent(mac));
-        if (!res) return;
+        const m = mac;
+        const res = await apiFetch('/api/v1/clients/' + encodeURIComponent(m));
+        if (!res || m !== mac) return;
         if (res.status === 404) {
             gone = true;
+            clearNotes();
+            $('dev-block').innerHTML = '';
+            drawChart();
             showMessage('This device is not in the list any more (it was removed, or it has not been seen). Go back to the Clients page.');
             return;
         }
         if (!res.ok) { showMessage('The device could not be read.'); return; }
         gone = false;
         showMessage('');
-        detail = await res.json();
+        const body = await res.json();
+        if (m !== mac) return;
+        detail = body;
         renderDetail();
         renderPresence();
     }
@@ -190,8 +197,8 @@ window.DevicePage = (function () {
     function renderStats() {
         if (!hist) { $('dev-stats').innerHTML = ''; return; }
         $('dev-stats').innerHTML = [
-            row('Received', bytesText(hist.total_down)),
-            row('Sent', bytesText(hist.total_up)),
+            row('Received', formatBytes(hist.total_down)),
+            row('Sent', formatBytes(hist.total_up)),
             row('Busiest download', hist.peak_down_bps ? rateText(hist.peak_down_bps) : '–'),
             row('Busiest upload', hist.peak_up_bps ? rateText(hist.peak_up_bps) : '–'),
         ].join('');
@@ -216,7 +223,8 @@ window.DevicePage = (function () {
         if (!hist || !hist.points.length) {
             ctx.fillStyle = COLOR.muted;
             ctx.textAlign = 'center';
-            ctx.fillText(!hist ? (detail && detail.history_kept === false ? 'The history is not kept on this system.' : 'Loading…')
+            canvas._geo = null; // nothing to point at: not the figures of what was drawn before
+            ctx.fillText(!hist ? (gone ? 'Nothing is known of this device.' : detail && detail.history_kept === false ? 'The history is not kept on this system.' : 'Loading…')
                 : 'Nothing was sent or received in this window yet.', width / 2, height / 2);
             return;
         }
@@ -290,16 +298,16 @@ window.DevicePage = (function () {
         if (!res || !res.ok) return;
         const rep = await res.json();
         const body = $('dev-conns');
-        if (!rep.known) { body.innerHTML = '<tr><td colspan="5" class="table-placeholder">The connection table cannot be read on this system.</td></tr>'; $('dev-conn-note').textContent = ''; return; }
+        if (!rep.known) { redraw(body, '<tr><td colspan="5" class="table-placeholder">The connection table cannot be read on this system.</td></tr>'); $('dev-conn-note').textContent = ''; return; }
         $('dev-conn-note').textContent = rep.total > rep.shown ? `the busiest ${rep.shown} of ${rep.total}` : `${rep.total} open`;
-        if (!rep.connections.length) { body.innerHTML = '<tr><td colspan="5" class="table-placeholder">Nothing is open right now.</td></tr>'; return; }
-        body.innerHTML = rep.connections.map(c => {
+        if (!rep.connections.length) { redraw(body, '<tr><td colspan="5" class="table-placeholder">Nothing is open right now.</td></tr>'); return; }
+        redraw(body, rep.connections.map(c => {
             const out = c.src === detail.ip; // the device started it; else it was forwarded to the device
             const remote = out ? `${c.dst}:${c.dport}` : `${c.src}:${c.sport}`;
             const sent = out ? c.bytes : c.reply_bytes, got = out ? c.reply_bytes : c.bytes;
             return `<tr><td>${escapeHtml(c.proto.toUpperCase())}</td><td><code>${escapeHtml(remote)}</code>${out ? '' : ' <span class="form-hint">came in</span>'}</td>
-                <td>${escapeHtml(c.state || (c.unreplied ? 'no answer' : ''))}</td><td>${bytesText(sent)}</td><td>${bytesText(got)}</td></tr>`;
-        }).join('');
+                <td>${escapeHtml(c.state || (c.unreplied ? 'no answer' : ''))}</td><td>${formatBytes(sent)}</td><td>${formatBytes(got)}</td></tr>`;
+        }).join(''));
     }
 
     // ---------------------------------------------------------------- DNS and firewall (docs/device-pages.md, sections 5 and 6)
@@ -314,21 +322,21 @@ window.DevicePage = (function () {
         if (!detail) return;
         const box = $('dev-dns'), note = $('dev-dns-note');
         const res = await apiFetch(`/api/v1/clients/${encodeURIComponent(mac)}/dns`);
-        if (!res || !res.ok) { box.innerHTML = '<p class="form-hint">Could not be read.</p>'; return; }
+        if (!res || !res.ok) { redraw(box, '<p class="form-hint">Could not be read.</p>'); return; }
         const r = await res.json();
         note.textContent = '';
-        if (!r.filtering) { box.innerHTML = '<p class="form-hint">DNS filtering is off, so the router does not keep what devices ask for. Turn it on for a network under DNS to see this.</p>'; return; }
-        if (!r.filtered) { box.innerHTML = `<p class="form-hint">DNS filtering is not on for ${escapeHtml(r.network || 'this device\'s network')}: its questions are not kept.</p>`; return; }
-        if (r.error) { box.innerHTML = `<p class="form-hint">${escapeHtml(r.error)}</p>`; return; }
-        if (!r.seen) { box.innerHTML = '<p class="form-hint">AdGuard Home has no questions from this device yet.</p>'; return; }
+        if (!r.filtering) { redraw(box, '<p class="form-hint">DNS filtering is off, so the router does not keep what devices ask for. Turn it on for a network under DNS to see this.</p>'); return; }
+        if (!r.filtered) { redraw(box, `<p class="form-hint">DNS filtering is not on for ${escapeHtml(r.network || 'this device\'s network')}: its questions are not kept.</p>`); return; }
+        if (r.error) { redraw(box, `<p class="form-hint">${escapeHtml(r.error)}</p>`); return; }
+        if (!r.seen) { redraw(box, '<p class="form-hint">AdGuard Home has no questions from this device yet.</p>'); return; }
         note.textContent = `${r.seen} lately, ${r.blocked} blocked`;
         const rows = (r.queries || []).map(q => `<tr><td>${escapeHtml(clock(q.time))}</td><td><code>${escapeHtml(q.name)}</code></td><td>${escapeHtml(q.type || '')}</td>
             <td>${q.blocked ? `<span class="tag tag-warn" title="${escapeHtml(q.rule || q.reason || '')}">Blocked</span>` : escapeHtml(q.cached ? 'cached' : (q.status || ''))}</td></tr>`).join('');
-        box.innerHTML = `<div class="dev-two">
+        redraw(box, `<div class="dev-two">
                 <div><h3>Asked most</h3>${domainList(r.top || [])}</div>
                 <div><h3>Blocked most</h3>${domainList(r.top_blocked || [])}</div></div>
             <div class="table-container"><table class="data-table"><thead><tr><th>When</th><th>Name</th><th>Type</th><th>Answer</th></tr></thead><tbody>${rows}</tbody></table></div>
-            <p class="form-hint">The newest questions AdGuard Home has of this device. Its own page has the full log and the filters.</p>`;
+            <p class="form-hint">The newest questions AdGuard Home has of this device. Its own page has the full log and the filters.</p>`);
     }
 
     function actionTag(a) {
@@ -339,7 +347,7 @@ window.DevicePage = (function () {
         if (!detail) return;
         const box = $('dev-fw'), note = $('dev-fw-note');
         const res = await apiFetch(`/api/v1/clients/${encodeURIComponent(mac)}/firewall`);
-        if (!res || !res.ok) { box.innerHTML = '<p class="form-hint">Could not be read.</p>'; return; }
+        if (!res || !res.ok) { redraw(box, '<p class="form-hint">Could not be read.</p>'); return; }
         const r = await res.json();
         const own = (r.rules || []).filter(x => x.scope === 'device'), wide = (r.rules || []).filter(x => x.scope === 'network');
         const ruleRow = (x) => `<li>${actionTag(x.action)} <a href="#" data-goto="firewall-rules">${escapeHtml(x.name)}</a>
@@ -349,19 +357,23 @@ window.DevicePage = (function () {
             parts.push(`<h3>Port forwards to this device</h3><ul class="dev-rules">${r.forwards.map(f => `<li><a href="#" data-goto="firewall-forwards">${escapeHtml(f.name)}</a> <span class="form-hint">${escapeHtml(f.text)}</span></li>`).join('')}</ul>`);
         }
         if (own.length) parts.push(`<h3>Rules that name this device</h3><ul class="dev-rules">${own.map(ruleRow).join('')}</ul>`);
-        if (wide.length) parts.push(`<details><summary>${wide.length} rule${wide.length === 1 ? '' : 's'} for everything on ${escapeHtml(r.network_name || 'its network')}</summary><ul class="dev-rules">${wide.map(ruleRow).join('')}</ul></details>`);
+        if (wide.length) parts.push(`<details data-keep="wide-rules"><summary>${wide.length} rule${wide.length === 1 ? '' : 's'} for everything on ${escapeHtml(r.network_name || 'its network')}</summary><ul class="dev-rules">${wide.map(ruleRow).join('')}</ul></details>`);
         if (!parts.length) parts.push('<p class="form-hint">No rule or port forward names this device or its network.</p>');
         if (!r.log_known) {
             parts.push('<p class="form-hint">The firewall log cannot be read on this system.</p>');
         } else if (!(r.log || []).length) {
             parts.push(`<h3>Logged packets</h3><p class="form-hint">Nothing in the last ${r.log_days} days. Only rules with logging on are recorded.</p>`);
         } else {
+            // the port logged is the destination's: the other end's for what the device sent, the device's own for what came to it
+            const traffic = (l) => l.direction === 'from'
+                ? `to <code>${escapeHtml(l.peer)}${l.port ? ':' + l.port : ''}</code> ${escapeHtml((l.proto || '').toUpperCase())}`
+                : `from <code>${escapeHtml(l.peer)}</code> ${escapeHtml((l.proto || '').toUpperCase())}${l.port ? ' to its port ' + l.port : ''}`;
             const rows = r.log.map(l => `<tr><td>${escapeHtml(clock(l.last))}</td><td>${actionTag(l.action)} ${escapeHtml(l.name)}</td>
-                <td>${l.direction === 'from' ? 'to' : 'from'} <code>${escapeHtml(l.peer)}${l.port ? ':' + l.port : ''}</code> ${escapeHtml((l.proto || '').toUpperCase())}</td><td>${l.count > 1 ? l.count + '×' : ''}</td></tr>`).join('');
+                <td>${traffic(l)}</td><td>${l.count > 1 ? l.count + '×' : ''}</td></tr>`).join('');
             parts.push(`<h3>Logged packets, last ${r.log_days} days</h3><div class="table-container"><table class="data-table"><thead><tr><th>Last seen</th><th>Rule</th><th>Traffic</th><th>Times</th></tr></thead><tbody>${rows}</tbody></table></div>`);
         }
         note.textContent = '';
-        box.innerHTML = parts.join('');
+        redraw(box, parts.join(''));
     }
 
     // ---------------------------------------------------------------- blocking (docs/firewall.md, "Blocked devices")
@@ -372,16 +384,16 @@ window.DevicePage = (function () {
     function renderBlock() {
         const box = $('dev-block');
         const d = detail;
-        if (!d) { box.innerHTML = ''; return; }
+        if (!d) { redraw(box, ''); return; }
         const willBeBlocked = d.block_change === 'added' || (d.blocked && d.block_change !== 'removed');
         let label = 'Block this device', note = 'Stops it reaching the internet and your other networks. It stays connected to its own network.';
         if (d.block_change === 'added') { label = 'Cancel blocking'; note = 'It will be blocked when you commit the change from the bar at the top.'; }
         else if (d.block_change === 'removed') { label = 'Keep it blocked'; note = 'It will be unblocked when you commit the change from the bar at the top.'; }
         else if (d.blocked) { label = 'Unblock this device'; note = 'It cannot reach the internet or your other networks.'; }
-        box.innerHTML = `<div class="dev-block">
+        redraw(box, `<div class="dev-block">
             <button type="button" class="cfg-btn ${willBeBlocked ? 'cfg-btn--ghost' : 'cfg-btn--danger'}" id="dev-block-btn" data-to="${willBeBlocked ? '' : '1'}"${blockBusy ? ' disabled' : ''}>${label}</button>
             <span class="form-hint">${note}</span>
-            ${blockError ? `<p class="field-error" role="alert">${escapeHtml(blockError)}</p>` : ''}</div>`;
+            ${blockError ? `<p class="field-error" role="alert">${escapeHtml(blockError)}</p>` : ''}</div>`);
     }
 
     async function setBlocked(on) {
@@ -442,6 +454,7 @@ window.DevicePage = (function () {
         $('dev-title').textContent = 'Device';
         $('dev-subtitle').textContent = '';
         ['dev-identity', 'dev-connection', 'dev-stats', 'dev-events', 'dev-strip', 'dev-conns', 'dev-dns', 'dev-fw', 'dev-block'].forEach(id => { $(id).innerHTML = ''; });
+        clearNotes();
         document.querySelectorAll('#dev-picker .time-btn').forEach(b => b.classList.toggle('active', b.dataset.range === range));
         drawChart();
         loadDetail().then(() => { loadConnections(); loadDNS(); loadFirewall(); });

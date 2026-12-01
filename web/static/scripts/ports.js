@@ -73,9 +73,9 @@ window.PortsModule = (function () {
         if (!tbody) return;
 
         if (ports.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="6" class="table-placeholder">No network ports found.</td></tr>';
+            redraw(tbody, '<tr><td colspan="6" class="table-placeholder">No network ports found.</td></tr>');
         } else {
-            tbody.innerHTML = ports.map(p => {
+            redraw(tbody, ports.map(p => {
                 const role = chosen[p.name];
                 // a Wi-Fi adapter can only be taken off a role, never given one
                 const choices = Object.keys(ROLE_LABELS).filter(r => !p.wireless || r === 'unassigned' || r === p.role);
@@ -112,7 +112,7 @@ window.PortsModule = (function () {
                     <td data-label="MAC address"><code class="code-mac">${escapeHtml(p.mac || '-')}</code></td>
                     <td data-label="Driver">${p.driver ? `<span class="badge-driver">${escapeHtml(p.driver)}</span>` : '-'}</td>
                 </tr>`;
-            }).join('');
+            }).join(''));
         }
 
         dirty = isDirty();

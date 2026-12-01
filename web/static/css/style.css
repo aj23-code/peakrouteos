@@ -1018,10 +1018,14 @@ height: 260px;
     flex-direction: column;
 }
 
-.config-banner {
+/* both banners are pinned as one, so that neither prints over the other */
+.banner-stack {
     position: sticky;
     top: 0;
     z-index: 50;
+}
+
+.config-banner {
     display: flex;
     flex-direction: column;
 }
@@ -1036,7 +1040,7 @@ height: 260px;
     font-size: 0.875rem;
     line-height: 1.4;
     border-bottom: 1px solid var(--border-color);
-    background: var(--card-bg);
+    background: linear-gradient(var(--bar-tint, transparent), var(--bar-tint, transparent)), var(--card-bg);
 }
 
 .config-bar-text {
@@ -1050,12 +1054,12 @@ height: 260px;
     flex-shrink: 0;
 }
 
-.config-bar--changes  { background: var(--accent-blue-bg); border-bottom-color: rgba(56, 189, 248, 0.45); }
-.config-bar--applying { background: var(--accent-blue-bg); border-bottom-color: rgba(56, 189, 248, 0.45); }
-.config-bar--confirm  { background: rgba(245, 158, 11, 0.16); border-bottom-color: var(--accent-amber); }
-.config-bar--lost     { background: rgba(245, 158, 11, 0.16); border-bottom-color: var(--accent-amber); }
-.config-bar--bad      { background: rgba(239, 68, 68, 0.14); border-bottom-color: var(--error-color); }
-.config-bar--ok       { background: rgba(16, 185, 129, 0.12); border-bottom-color: rgba(16, 185, 129, 0.5); }
+.config-bar--changes  { --bar-tint: var(--accent-blue-bg); border-bottom-color: rgba(56, 189, 248, 0.45); }
+.config-bar--applying { --bar-tint: var(--accent-blue-bg); border-bottom-color: rgba(56, 189, 248, 0.45); }
+.config-bar--confirm  { --bar-tint: rgba(245, 158, 11, 0.16); border-bottom-color: var(--accent-amber); }
+.config-bar--lost     { --bar-tint: rgba(245, 158, 11, 0.16); border-bottom-color: var(--accent-amber); }
+.config-bar--bad      { --bar-tint: rgba(239, 68, 68, 0.14); border-bottom-color: var(--error-color); }
+.config-bar--ok       { --bar-tint: rgba(16, 185, 129, 0.12); border-bottom-color: rgba(16, 185, 129, 0.5); }
 
 .config-bar-details {
     margin: 0.5rem 0 0 1.1rem;
@@ -1228,7 +1232,7 @@ height: 260px;
     }
 
     /* The banner sits right under the top bar */
-    .config-banner { top: var(--appbar-h); }
+    .banner-stack { top: var(--appbar-h); }
     .config-bar { padding: 0.75rem 1rem; }
 
     /* The sidebar becomes a drawer: off screen until opened, and unreachable by keyboard while closed */
@@ -1330,6 +1334,8 @@ height: 260px;
     background: rgba(239, 68, 68, 0.1);
     color: var(--text-main);
     font-size: 0.9rem;
+    /* brought into view below the top bar and a pinned banner, not under them */
+    scroll-margin-top: calc(var(--appbar-h) + 6rem);
 }
 .form-message--ok { border-color: var(--accent-green); background: rgba(16, 185, 129, 0.1); }
 
@@ -1414,7 +1420,22 @@ height: 260px;
     .form-field input[type="text"], .form-field input[type="password"] { min-height: 44px; }
 }
 
+/* Network devices: a device's port table has the whole width of the card, under its name and buttons */
+.netdev-row { flex-wrap: wrap; }
+.netdev-ports { flex-basis: 100%; min-width: 0; }
+
+/* Narrow screens: a card's title and its picker take a line each rather than squeezing each other, and the longest port role
+   ("Second internet (WAN 2)") is not cut */
+.card-header { flex-wrap: wrap; gap: 0.5rem 1rem; }
+.lease-count { flex-wrap: wrap; }
+.lease-count span, .view-section .dash-header .status-badge { white-space: nowrap; }
+#ports-list select[data-role] { min-width: 15rem; }
+
+/* A tick box with an explanation: the explanation goes on its own line */
+.check .form-hint { display: block; margin: 0.15rem 0 0.6rem; }
+
 /* ---------- Internet page ---------- */
+#inet-pppoe-fields, #inet-dhcp-fields { margin-top: 1rem; }
 .inet-status { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem 2rem; margin-bottom: 1rem; }
 .inet-state { display: flex; align-items: center; gap: 0.8rem; min-width: 0; }
 .inet-state-text { font-size: 1.25rem; font-weight: 600; }

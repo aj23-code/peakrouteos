@@ -154,6 +154,13 @@ window.OverviewCards = (function () {
         });
     }
 
+    // How many of a network's devices are here now. Those that are gone but still hold a lease are not counted; where the router
+    // cannot tell who is here, it says how many have an address.
+    function connectedText(mine) {
+        if (leases.some(l => l.status === 'online' || l.status === 'offline')) return `${mine.filter(l => l.status === 'online').length} connected`;
+        return `${mine.length} with an address`;
+    }
+
     function renderWan() {
         const uplink = network && network.uplink;
         if (!uplink) return;
@@ -200,7 +207,7 @@ window.OverviewCards = (function () {
             <div class="ov-chips">${chips || '<span class="form-hint">no ports yet</span>'}</div>
             <dl class="ov-kv">
                 <div><dt>Router address</dt><dd>${n.ip ? escapeHtml(n.ip) + '/' + prefixOf(n.netmask || '255.255.255.0') : '\u2013'}</dd></div>
-                <div><dt>Clients</dt><dd>${mine.length === 1 ? '1 connected' : mine.length + ' connected'}</dd></div>
+                <div><dt>Clients</dt><dd>${connectedText(mine)}</dd></div>
             </dl>
             ${dhcp}
         </div>`;

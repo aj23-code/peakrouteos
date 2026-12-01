@@ -51,6 +51,8 @@ window.InternetModule = (function () {
         ip: 'inet-ip', netmask: 'inet-netmask', gateway: 'inet-gateway', dns: 'inet-dns',
         vlan: 'inet-vlan', mtu: 'inet-mtu', mac: 'inet-mac',
         'pppoe.username': 'inet-pppoe-user', 'pppoe.password': 'inet-pppoe-pass', 'pppoe.service': 'inet-pppoe-service',
+        'probe.targets': 'inet-probe-targets', 'probe.every_seconds': 'inet-probe-every', 'probe.down_after': 'inet-probe-down',
+        recovery_seconds: 'inet-fo-recovery', weight_first: 'inet-fo-w1', weight_second: 'inet-fo-w2',
     };
 
     // ---------------------------------------------------------------- health
@@ -479,23 +481,34 @@ window.InternetModule = (function () {
         box.textContent = text || '';
         box.classList.toggle('hidden', !text);
         box.classList.toggle('form-message--ok', kind === 'ok');
+        if (text) revealMessage(box);
     }
 
-    function clearFieldErrors() {
-        document.querySelectorAll('#inet-card [data-error]').forEach(p => { p.textContent = ''; p.classList.add('hidden'); });
-        Object.values(FIELD_INPUTS).forEach(id => $(id).removeAttribute('aria-invalid'));
+    // the connection card and the failover card each have fields of their own
+    function clearFieldErrors(card) {
+        const cards = card ? [card] : ['inet-card', 'inet-failover-card'];
+        cards.forEach(id => {
+            $(id).querySelectorAll('[data-error]').forEach(p => { p.textContent = ''; p.classList.add('hidden'); });
+            $(id).querySelectorAll('[aria-invalid]').forEach(el => el.removeAttribute('aria-invalid'));
+        });
     }
 
-    function showFieldErrors(errors) {
+    // Puts each message at its field (opening the fold it is in) and brings the first of them into view; returns the messages that
+    // have no field
+    function showFieldErrors(errors, card) {
         const leftovers = [];
+        let first = null;
         (errors || []).forEach(e => {
-            const target = document.querySelector(`#inet-card [data-error="${e.field}"]`);
+            const target = $(card || 'inet-card').querySelector(`[data-error="${e.field}"]`);
             if (!target) { leftovers.push(e.message); return; }
             target.textContent = (target.textContent ? target.textContent + ' ' : '') + e.message;
             target.classList.remove('hidden');
+            for (let fold = target.closest('details'); fold; fold = fold.parentElement.closest('details')) fold.open = true;
             const input = $(FIELD_INPUTS[e.field]);
             if (input) input.setAttribute('aria-invalid', 'true');
+            first = first || target;
         });
+        if (first) first.scrollIntoView({ block: 'nearest' });
         return leftovers;
     }
 
@@ -607,6 +620,9 @@ window.InternetModule = (function () {
         $('inet-card-title').textContent = uplinks.length > 1 ? uplink.name : 'Connection';
         $('inet-wan2-hint').classList.toggle('hidden', uplinks.length > 1);
         $('inet-preferred-row').classList.toggle('hidden', uplinks.length < 2);
+        $('inet-preferred-hint').textContent = uplink.preferred
+            ? 'This is the preferred connection. To prefer the other one, choose it and tick this there.'
+            : 'With two connections, the traffic uses the preferred one and the other is the way back when it is not available (a second route with a higher cost).';
         const which = $('inet-which');
         which.classList.toggle('hidden', uplinks.length < 2);
         which.innerHTML = uplinks.length < 2 ? '' : uplinks.map(u =>
@@ -639,14 +655,14 @@ window.InternetModule = (function () {
         ['inet-mode-dhcp', 'inet-mode-static', 'inet-mode-pppoe', 'inet-ip', 'inet-netmask', 'inet-gateway', 'inet-dns',
             'inet-vlan', 'inet-mtu', 'inet-mac', 'inet-pppoe-user', 'inet-pppoe-pass', 'inet-pppoe-service', 'inet-pppoe-reveal', 'inet-preferred', 'inet-probe-targets', 'inet-probe-public', 'inet-probe-every', 'inet-probe-down']
             .forEach(id => { $(id).disabled = lock; });
+        // one connection is always preferred: it is moved by ticking the other, not by unticking this one
+        if (uplink.preferred) $('inet-preferred').disabled = true;
 
-        const bad = ['vlan', 'mtu'].filter(k => Number.isNaN(intOf(formValues()[k])))
-            .concat(Number.isNaN(probeValues().every) || Number.isNaN(probeValues().down) ? ['probe'] : []);
         const dirty = isDirty();
         $('inet-hint').textContent = !editable
             ? 'A change is being applied or waits for confirmation: the connection cannot be edited right now.'
             : (dirty ? 'You have unsaved changes.' : '');
-        $('inet-save').disabled = lock || !dirty || bad.length > 0;
+        $('inet-save').disabled = lock || !dirty; // a field that is not a number is said when it is saved
         $('inet-reset').disabled = saving || !dirty;
     }
 
@@ -664,15 +680,15 @@ window.InternetModule = (function () {
     }
 
     async function save() {
-        clearFieldErrors();
+        clearFieldErrors('inet-card');
         showMessage('');
         const bad = ['vlan', 'mtu'].filter(k => Number.isNaN(intOf(formValues()[k])));
         const pv = probeValues();
         if (Number.isNaN(pv.every)) bad.push('probe.every_seconds');
         if (Number.isNaN(pv.down)) bad.push('probe.down_after');
         if (bad.length) {
-            bad.forEach(k => showFieldErrors([{ field: k, message: 'must be a whole number' }]));
             showMessage('Some settings need attention.', 'error');
+            showFieldErrors(bad.map(k => ({ field: k, message: 'must be a whole number' })));
             return;
         }
 
@@ -694,6 +710,7 @@ window.InternetModule = (function () {
                 showMessage(leftovers.join(' ') || err.error || `Saving failed (${res.status}).`, 'error');
             } else {
                 showMessage('Some settings need attention.', 'error');
+                $('inet-card').querySelector('[data-error]:not(.hidden)')?.scrollIntoView({ block: 'nearest' });
             }
             renderForm();
             return;
@@ -735,7 +752,7 @@ window.InternetModule = (function () {
             const b = e.target.closest('button[data-switch]');
             if (b && !b.disabled) switchTo(b.dataset.switch);
         });
-        $('inet-fo-reset').addEventListener('click', () => { clearFieldErrors(); if (failover) foFill(); renderFailover(); });
+        $('inet-fo-reset').addEventListener('click', () => { clearFieldErrors('inet-failover-card'); if (failover) foFill(); renderFailover(); });
         $('inet-card').addEventListener('input', renderForm);
         $('inet-card').addEventListener('change', renderForm);
         $('inet-save').addEventListener('click', save);
@@ -747,7 +764,7 @@ window.InternetModule = (function () {
             $('inet-pppoe-reveal').setAttribute('aria-pressed', String(show));
         });
         $('inet-reset').addEventListener('click', () => {
-            clearFieldErrors();
+            clearFieldErrors('inet-card');
             showMessage('');
             if (uplink) fillForm(uplink);
             renderForm();
@@ -860,26 +877,30 @@ window.InternetModule = (function () {
     }
 
     async function saveFailover() {
-        clearFieldErrors();
+        clearFieldErrors('inet-failover-card');
+        showMessage('');
         const v = foValues();
+        // only what is on screen is checked: the weights belong to sharing, the wait to failover
         const bad = [];
-        if (Number.isNaN(v.recovery)) bad.push({ field: 'recovery_seconds', message: 'must be a whole number' });
-        if (Number.isNaN(v.w1) || v.w1 === 0) bad.push({ field: 'weight_first', message: 'must be a whole number from 1 to 100' });
-        if (Number.isNaN(v.w2) || v.w2 === 0) bad.push({ field: 'weight_second', message: 'must be a whole number from 1 to 100' });
-        if (bad.length) { showFieldErrors(bad); return; }
+        if (!v.balanced && Number.isNaN(v.recovery)) bad.push({ field: 'recovery_seconds', message: 'must be a whole number' });
+        if (v.balanced && !(v.w1 > 0)) bad.push({ field: 'weight_first', message: 'must be a whole number from 1 to 100' });
+        if (v.balanced && !(v.w2 > 0)) bad.push({ field: 'weight_second', message: 'must be a whole number from 1 to 100' });
+        if (bad.length) { showFieldErrors(bad, 'inet-failover-card'); return; }
+        // a number that is not on screen and cannot be read is left as it is (undefined is not sent)
+        const num = (n) => (Number.isNaN(n) ? undefined : n);
         foSaving = true;
         renderFailover();
         const res = await apiFetch('/api/v1/failover', {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ failback: v.failback, recovery_seconds: v.recovery, balanced: v.balanced, weight_first: v.w1, weight_second: v.w2 }),
+            body: JSON.stringify({ failback: v.failback, recovery_seconds: num(v.recovery), balanced: v.balanced, weight_first: num(v.w1), weight_second: num(v.w2) }),
         });
         foSaving = false;
         if (!res) { showMessage('The router did not answer. Try again.', 'error'); renderFailover(); return; }
         if (!res.ok) {
             let err = {};
             try { err = await res.json(); } catch (e) { /* not JSON */ }
-            const leftovers = showFieldErrors(err.errors);
+            const leftovers = showFieldErrors(err.errors, 'inet-failover-card');
             if (!err.errors || !err.errors.length || leftovers.length) showMessage(leftovers.join(' ') || err.error || `Saving failed (${res.status}).`, 'error');
             renderFailover();
             return;

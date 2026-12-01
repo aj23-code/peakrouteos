@@ -26,6 +26,7 @@ window.FirewallRulesModule = (function () {
         box.textContent = text || '';
         box.classList.toggle('hidden', !text);
         box.classList.toggle('form-message--ok', kind === 'ok');
+        if (text) revealMessage(box);
     }
 
     const tabInfo = (id) => (data.tabs || []).find(t => t.id === id);

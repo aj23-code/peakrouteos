@@ -103,7 +103,7 @@ window.FirewallLogModule = (function () {
         if (f && f.ok) { fw = await f.json(); fillFilters(); }
         if (leases && leases.ok) {
             names = new Map();
-            ((await leases.json()) || []).forEach(l => { if (l.hostname && l.hostname !== 'Unknown Device') names.set(l.ip_address, l.hostname); });
+            ((await leases.json()) || []).forEach(l => { if (deviceName(l)) names.set(l.ip_address, deviceName(l)); });
         }
         const fresh = await r.json();
         // refreshing replaces the first page; pages the person asked for are kept as they are until they refresh themselves

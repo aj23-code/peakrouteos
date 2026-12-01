@@ -23,6 +23,7 @@ window.DNSModule = (function () {
         box.textContent = text || '';
         box.classList.toggle('hidden', !text);
         box.classList.toggle('form-message--ok', kind === 'ok');
+        if (text) revealMessage(box);
     }
 
     async function errorOf(res, fallback) {

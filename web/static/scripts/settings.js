@@ -23,6 +23,7 @@ window.SettingsModule = (function () {
         box.textContent = text || '';
         box.classList.toggle('hidden', !text);
         box.classList.toggle('form-message--ok', kind === 'ok');
+        if (text) revealMessage(box);
     }
 
     const option = (value, label, current) =>
@@ -530,7 +531,13 @@ window.SettingsModule = (function () {
         typed = blankTyped();
         load();
         power = { arming: null, state: null };
-        return () => { clearInterval(clockTimer); clockTimer = null; };
+        return () => {
+            clearInterval(clockTimer); clockTimer = null;
+            // a password typed for a factory reset does not stay behind on a page that was left
+            if (!reset.done) reset = { open: false, password: '', error: '', done: false };
+            const typedPassword = $('settings-reset-password');
+            if (typedPassword) typedPassword.closest('section').remove();
+        };
     }
 
     return { init };

@@ -5,7 +5,7 @@
 window.FirewallConnectionsModule = (function () {
     const STEP = 200;
     let report = null;          // GET /api/v1/firewall/connections
-    let names = new Map();      // IP address -> device name, from the DHCP leases
+    let names = new Map();      // IP address -> device name (the nickname first), from the Clients list
     let timer = null;
     let paused = false;
     let shown = STEP;
@@ -93,7 +93,7 @@ window.FirewallConnectionsModule = (function () {
         if (!res || !res.ok) return;
         if (leases && leases.ok) {
             names = new Map();
-            ((await leases.json()) || []).forEach(l => { if (l.hostname && l.hostname !== 'Unknown Device') names.set(l.ip_address, l.hostname); });
+            ((await leases.json()) || []).forEach(l => { if (deviceName(l)) names.set(l.ip_address, deviceName(l)); });
         }
         report = await res.json();
         render();

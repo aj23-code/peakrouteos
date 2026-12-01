@@ -98,6 +98,61 @@ function formatUptime(seconds) {
     return parts.join(' ');
 }
 
+// What to call a device on the Clients list: its nickname, else the name it gives itself ('' when it has neither)
+function deviceName(l) {
+    return l.nickname || (l.hostname && l.hostname !== 'Unknown Device' ? l.hostname : '');
+}
+
+/**
+ * Redraws a box that is drawn again while someone may be using it. Nothing is touched when nothing changed; otherwise the control that
+ * had the keyboard focus gets it back, and the <details> that were open stay open. A control is found again by its id, or by what else
+ * names it (data- attributes, name, link, class), so the controls of a row must carry the row's own id; a <details> needs data-keep.
+ */
+const drawnBoxes = new WeakMap(); // box -> what it was last given
+
+function controlName(el) {
+    if (el.id) return el.tagName + '#' + el.id;
+    const parts = [el.tagName];
+    for (const a of el.attributes) if (a.name.startsWith('data-') || a.name === 'name' || a.name === 'href') parts.push(a.name, a.value);
+    if (el.type === 'radio' || el.type === 'checkbox') parts.push(el.value);
+    if (el.tagName === 'SUMMARY') parts.push((el.parentElement && el.parentElement.dataset.keep) || '');
+    // a modifier class (--on, --danger) says how it looks now, not which one it is
+    parts.push([...el.classList].filter(c => !c.includes('--') && c !== 'active').join('.'));
+    return JSON.stringify(parts);
+}
+
+// whether someone changed a field in the box since it was drawn (then drawing the same again puts it back, as innerHTML would)
+function fieldsTouched(box) {
+    return [...box.querySelectorAll('input, textarea, select')].some(el => {
+        if (el.tagName === 'SELECT') return el.selectedIndex !== Math.max(0, [...el.options].findIndex(o => o.defaultSelected));
+        if (el.type === 'checkbox' || el.type === 'radio') return el.checked !== el.defaultChecked;
+        return el.type === 'file' ? !!el.value : el.value !== el.defaultValue;
+    });
+}
+
+function redraw(box, html) {
+    const was = drawnBoxes.get(box);
+    // (the first child tells whether something else has written into the box since)
+    if (was && was.html === html && was.first === box.firstChild && !fieldsTouched(box)) return;
+    const active = document.activeElement;
+    let focus = null;
+    if (active && active !== box && box.contains(active)) {
+        const name = controlName(active);
+        const index = [...box.querySelectorAll(active.tagName)].filter(el => controlName(el) === name).indexOf(active);
+        focus = { tag: active.tagName, name, index, visible: active.matches(':focus-visible') };
+    }
+    const open = new Set([...box.querySelectorAll('details[open][data-keep]')].map(d => d.dataset.keep));
+    box.innerHTML = html;
+    drawnBoxes.set(box, { html, first: box.firstChild });
+    box.querySelectorAll('details[data-keep]').forEach(d => { if (open.has(d.dataset.keep)) d.open = true; });
+    if (!focus) return;
+    const again = [...box.querySelectorAll(focus.tag)].filter(el => controlName(el) === focus.name)[focus.index];
+    if (again) again.focus({ preventScroll: true, focusVisible: focus.visible });
+}
+
+// A page's message line is at its top: bring it into view when it speaks about something done further down
+function revealMessage(box) { box.scrollIntoView({ block: 'nearest' }); }
+
 /**
  * Subpage Router & View Lifecycle Manager
  */

@@ -167,8 +167,8 @@ window.DDNSModule = (function () {
 
     function render() {
         if (!data) return;
-        $('ddns-body').innerHTML = listHtml() + (editing ? editorHtml() : '') +
-            (!editable() ? '<p class="form-hint">A change is being applied or waits for confirmation: this page cannot be edited right now.</p>' : '');
+        redraw($('ddns-body'), listHtml() + (editing ? editorHtml() : '') +
+            (!editable() ? '<p class="form-hint">A change is being applied or waits for confirmation: this page cannot be edited right now.</p>' : ''));
     }
 
     // ---------------------------------------------------------------- loading and saving
