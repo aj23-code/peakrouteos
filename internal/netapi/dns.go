@@ -33,6 +33,7 @@ type DNSNetwork struct {
 	DHCP    bool     `json:"dhcp"`    // the router runs its DHCP server: without it nothing is told anything
 	Notes   []string `json:"notes"`   // things worth knowing about the servers chosen
 	Pending bool     `json:"pending"`
+	Kind    string   `json:"kind"` // "network" (a Local Network) or "vpn" (a remote access server: no DHCP, no servers of its own, only the filtering)
 }
 
 // DNSHost is a local name as the page shows it.
@@ -133,7 +134,50 @@ func dnsNetworks(active, draft config.NetworkConfig) []DNSNetwork {
 	for _, n := range draft.Networks {
 		add(n.ID, strings.TrimSpace(n.Name), false, n.IP, n.DHCP, n.Internet)
 	}
+	for i := range out {
+		out[i].Kind = "network"
+	}
+	for _, z := range draft.VPNZones() {
+		dns, router := remoteDNS(draft, z.ID)
+		if router == "" && !dns {
+			continue // a site tunnel: the sites do not use this router's DNS this way
+		}
+		mode := "router"
+		if draft.NetworkFilters(z.ID) {
+			mode = "filter"
+		}
+		notes := []string{}
+		if !dns {
+			notes = append(notes, "The clients are not told to use this router for DNS (the VPN page has the switch), so this does nothing until they are.")
+		}
+		out = append(out, DNSNetwork{ID: z.ID, Name: z.Name, Mode: mode, Servers: []string{}, Router: router, Notes: notes, Kind: "vpn",
+			Pending: active.NetworkFilters(z.ID) != draft.NetworkFilters(z.ID)})
+	}
 	return out
+}
+
+func addrText(a netip.Addr, ok bool) string {
+	if !ok {
+		return "the router"
+	}
+	return a.String()
+}
+
+// remoteDNS says whether a remote access server's clients are told to use this router for DNS, and the router's address in it
+// ("" and false for anything that is not a remote access server).
+func remoteDNS(c config.NetworkConfig, id string) (bool, string) {
+	v := c.VPNSettings()
+	switch id {
+	case config.VPNRemoteZone:
+		if r := v.WGRemote; r != nil {
+			return r.DNS, addrText(r.ServerAddress())
+		}
+	case config.VPNOpenRemoteZone:
+		if r := v.OVRemote; r != nil {
+			return r.DNS, addrText(r.ServerAddress())
+		}
+	}
+	return false, ""
 }
 
 func (a *API) dnsView() dnsResponse {
@@ -242,8 +286,15 @@ func (a *API) HandleDNSNetwork(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.PathValue("id")
 	draft, _ := a.Manager.StagedNetworkConfig()
-	if id != config.DefaultNetworkID {
+	remote := id == config.VPNRemoteZone || id == config.VPNOpenRemoteZone
+	if id != config.DefaultNetworkID && !remote {
 		if _, ok := draft.FindNetwork(id); !ok {
+			writeJSON(w, http.StatusNotFound, errorBody{Error: "there is no network with this id"})
+			return
+		}
+	}
+	if remote {
+		if _, ok := draft.FindVPNZone(id); !ok {
 			writeJSON(w, http.StatusNotFound, errorBody{Error: "there is no network with this id"})
 			return
 		}
@@ -256,6 +307,32 @@ func (a *API) HandleDNSNetwork(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	servers := cleanServers(req.Servers)
+	if remote {
+		if len(servers) > 0 {
+			writeJSON(w, http.StatusBadRequest, errorBody{Error: "remote access clients are told to use this router: they cannot be given other servers here"})
+			return
+		}
+		err := a.Manager.StageNetwork(func(c *config.NetworkConfig) error {
+			if c.VPN == nil {
+				return nil
+			}
+			if req.Filter != nil {
+				if id == config.VPNRemoteZone && c.VPN.WGRemote != nil {
+					c.VPN.WGRemote.Filter = *req.Filter
+				}
+				if id == config.VPNOpenRemoteZone && c.VPN.OVRemote != nil {
+					c.VPN.OVRemote.Filter = *req.Filter
+				}
+			}
+			field := "vpn.wg_remote.filter"
+			if id == config.VPNOpenRemoteZone {
+				field = "vpn.ov_remote.filter"
+			}
+			return filterErrors(c.Validate(), field, "servers")
+		})
+		a.answerStaged(w, err, http.StatusOK, "These servers cannot be saved: ", a.dnsView())
+		return
+	}
 	err := a.Manager.StageNetwork(func(c *config.NetworkConfig) error {
 		field := "lan_dns_servers"
 		if id == config.DefaultNetworkID {

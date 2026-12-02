@@ -336,6 +336,10 @@ func nftVPNRules(cfg config.NetworkConfig, lan string) (input, forward string, m
 		fmt.Fprintf(&in, "        iifname \"%s\" udp dport 53 accept\n", z.Iface)
 		fmt.Fprintf(&in, "        iifname \"%s\" tcp dport 53 accept\n", z.Iface)
 		fmt.Fprintf(&in, "        iifname \"%s\" icmp type echo-request accept\n", z.Iface)
+		if cfg.NetworkFilters(z.ID) { // the questions arrive here after the redirect
+			fmt.Fprintf(&in, "        iifname \"%s\" udp dport %d accept\n", z.Iface, DNSFilterPort)
+			fmt.Fprintf(&in, "        iifname \"%s\" tcp dport %d accept\n", z.Iface, DNSFilterPort)
+		}
 	}
 	fmt.Fprintf(&fw, "        # VPN: segments that fit a tunnel\n")
 	fmt.Fprintf(&fw, "        oifname { %[1]s } tcp flags syn tcp option maxseg size > %[2]d tcp option maxseg size set %[2]d\n", quoteList(ifaces), wgMSS)

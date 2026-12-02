@@ -101,7 +101,24 @@ func (c NetworkConfig) NetworkFilters(id string) bool {
 	if n, ok := c.FindNetwork(id); ok {
 		return n.Filter
 	}
+	switch id {
+	case VPNRemoteZone:
+		return c.wgRemoteFilters()
+	case VPNOpenRemoteZone:
+		return c.ovRemoteFilters()
+	}
 	return false
+}
+
+// wgRemoteFilters and ovRemoteFilters say whether a remote access server is on and sends its clients' DNS through AdGuard Home.
+func (c NetworkConfig) wgRemoteFilters() bool {
+	r := c.VPNSettings().WGRemote
+	return r != nil && !r.Disabled && r.DNS && r.Filter
+}
+
+func (c NetworkConfig) ovRemoteFilters() bool {
+	r := c.VPNSettings().OVRemote
+	return r != nil && !r.Disabled && r.DNS && r.Filter
 }
 
 // ValidDNSName reports whether s is a host or domain name: dot separated labels of lower-case letters, digits and

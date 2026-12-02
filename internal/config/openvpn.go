@@ -99,6 +99,7 @@ type OVRemote struct {
 	FullTunnel bool       `json:"full_tunnel,omitempty"`
 	Routes     []string   `json:"routes,omitempty"`
 	DNS        bool       `json:"dns,omitempty"`
+	Filter     bool       `json:"filter,omitempty"` // ... and it sends their questions through AdGuard Home (needs DNS)
 	Internet   bool       `json:"internet,omitempty"`
 	Isolated   bool       `json:"isolated,omitempty"`
 	TLSCrypt   string     `json:"tls_crypt,omitempty"` // never shown again
@@ -266,6 +267,9 @@ func OVRemoteText(r OVRemote) string {
 	}
 	if r.DNS {
 		t += ", DNS from this router"
+		if r.Filter {
+			t += " (ads and trackers filtered)"
+		}
 	}
 	t += ", " + onOff(r.Internet, "internet allowed", "no internet") + ", " + onOff(r.Isolated, "isolated from the Local Networks", "can reach the Local Networks")
 	if r.Disabled {
@@ -378,6 +382,9 @@ func (c NetworkConfig) validateOVRemote(add func(field, format string, args ...a
 		add(f("proto"), "must be udp or tcp")
 	}
 	portField(f("listen_port"), r.ListenPort, "the OpenVPN remote access server")
+	if r.Filter && !r.DNS {
+		add(f("filter"), "blocking ads and trackers needs the clients to use this router for DNS: turn that on, or turn the filtering off")
+	}
 	if p, ok := parseNetworkCIDR(r.Network); !ok || p.Bits() < 16 || p.Bits() > 29 {
 		add(f("network"), "must be a private network in CIDR form such as 10.9.0.0/24 (from /16 to /29, no host bits)")
 	} else {

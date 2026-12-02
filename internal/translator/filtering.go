@@ -22,7 +22,7 @@ const (
 	unitAdGuard     = "peakroute-adguard"
 )
 
-// filterInterfaces lists the interfaces of the networks that filter, the default network first.
+// filterInterfaces lists the interfaces of the networks that filter, the default network first, then the remote access servers.
 func filterInterfaces(cfg config.NetworkConfig, lan string) []string {
 	var out []string
 	if cfg.LanFilter {
@@ -31,6 +31,11 @@ func filterInterfaces(cfg config.NetworkConfig, lan string) []string {
 	for _, n := range cfg.Networks {
 		if n.Filter {
 			out = append(out, networkIface(n))
+		}
+	}
+	for _, z := range cfg.VPNZones() { // the remote access servers whose clients filter
+		if cfg.NetworkFilters(z.ID) {
+			out = append(out, z.Iface)
 		}
 	}
 	return out

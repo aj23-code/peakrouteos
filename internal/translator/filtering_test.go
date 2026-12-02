@@ -143,3 +143,45 @@ func TestTheFilteringRulesLoadIntoTheKernel(t *testing.T) {
 		t.Errorf("%s", out)
 	}
 }
+
+func TestARemoteAccessServerThatFiltersHasItsClientsDNSRedirected(t *testing.T) {
+	cfg := sampleVPN(func(v *config.VPNConfig) { r := raServer(); r.Filter = true; v.WGRemote = r })
+	nft := content(t, cfg, PathNftables)
+	chain := nft[strings.Index(nft, "chain dns_filter"):]
+	chain = chain[:strings.Index(chain, "\n    }\n")]
+	for _, want := range []string{`iifname "wgra" udp dport 53 redirect to :5335`, `iifname "wgra" tcp dport 53 redirect to :5335`} {
+		if !strings.Contains(chain, want) {
+			t.Errorf("missing %q in:\n%s", want, chain)
+		}
+	}
+	input := nft[strings.Index(nft, "chain input"):strings.Index(nft, "chain forward")]
+	for _, want := range []string{`iifname "wgra" udp dport 5335 accept`, `iifname "wgra" tcp dport 5335 accept`} {
+		if !strings.Contains(input, want) {
+			t.Errorf("missing %q in:\n%s", want, input)
+		}
+	}
+	if got := content(t, cfg, PathDnsmasqDHCP); !strings.Contains(got, "interface=lo\n") {
+		t.Errorf("dnsmasq does not answer AdGuard Home over the loopback:\n%s", got)
+	}
+	if m := content(t, cfg, PathFiltering); !strings.Contains(m, "wgra") {
+		t.Errorf("%s", m)
+	}
+	// the switch is off, or the server is off, or its clients are not told to use this router: nothing is redirected
+	for name, f := range map[string]func(*config.WGRemote){
+		"filter off": func(r *config.WGRemote) { r.Filter = false },
+		"disabled":   func(r *config.WGRemote) { r.Disabled = true },
+	} {
+		cfg := sampleVPN(func(v *config.VPNConfig) { r := raServer(); r.Filter = true; f(r); v.WGRemote = r })
+		if got := content(t, cfg, PathNftables); strings.Contains(got, "dns_filter") || strings.Contains(got, "5335") {
+			t.Errorf("%s: the firewall mentions filtering:\n%s", name, got)
+		}
+	}
+}
+
+func TestRemoteAccessCannotFilterWithoutUsingTheRoutersDNS(t *testing.T) {
+	cfg := sampleVPN(func(v *config.VPNConfig) { r := raServer(); r.Filter, r.DNS = true, false; v.WGRemote = r })
+	err := cfg.Validate()
+	if err == nil || !strings.Contains(err.Error(), "vpn.wg_remote.filter") {
+		t.Fatalf("%v", err)
+	}
+}

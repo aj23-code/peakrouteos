@@ -9,6 +9,11 @@ query log and statistics. It runs on the router itself. Routers only: an access 
   **This router, blocking ads and trackers (AdGuard Home)**. It is a draft like every other change: AdGuard Home starts when the first
   network that filters is committed, and stops when the last one stops. The three choices exclude each other, which is the rule that a
   network that filters cannot also be told to use other DNS servers (the commit is refused otherwise, on that field).
+- **DNS page, remote access** (2026-12-01): the WireGuard and OpenVPN remote access servers are listed beside the networks, tagged *VPN*,
+  with *This router* and the filtering choice (no *Other servers*: their clients are always told to use this router). The switch is
+  `Filter` on the server (`vpn.wg_remote.filter`, `vpn.ov_remote.filter`) and needs the clients to use this router for DNS (the VPN
+  page's DNS switch): turning that off takes the filtering with it, and a commit with filtering but no DNS is refused on that field. The
+  tunnel's interface (`wgra`, `ovra`) joins the redirect chain and may reach port 5335 in the input chain; site tunnels do not filter.
 - **DNS page, Ad and tracker blocking** (a card at the top, shown once the image has AdGuard Home or a network uses it): whether
   AdGuard Home is running, and *Open AdGuard Home*, which opens its own interface (lists, rules, allow-lists, query log) in a new tab on port
   3000. That interface has no accounts of its own: the router's sign-in stands in front of it, and a read-only account can look but not change

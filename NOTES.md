@@ -1145,6 +1145,13 @@ to the DNS page** (the same day): a third mode, "This router, blocking ads and t
 AdGuard Home card (state, Open button) at the top of that page; the separate page and the Local Networks checkbox are gone. One control
 instead of two, and it makes "filter or other servers, not both" a choice, not an error. `PUT /dns/networks/{id}` takes `{"servers", "filter"}`.
 
+**Remote access filters too (2026-12-01).** `WGRemote.Filter` and `OVRemote.Filter` (JSON `filter`) send the remote access clients' DNS through AdGuard Home:
+`NetworkFilters(id)` answers for the zone ids `vpn-ra` and `vpn-ora` (on, with DNS on and the filter switch on), `FilterOn` counts them, `filterInterfaces`
+adds the tunnel interface to the `dns_filter` redirect and `nftVPNRules` lets it reach 5335. The DNS page lists the two servers (`DNSNetwork.Kind` is
+`vpn`: no DHCP tag, no "Other servers"), `PUT /api/v1/dns/networks/vpn-ra` takes only `filter`, and the VPN page's DNS switch off clears the filter.
+Not done: remote access is still not a Local Network in the QoS or Local Networks pages (it has no priority, limits or VLAN); the firewall already
+had it as a tab. Untested on hardware.
+
 **IPv6 plan (2026-11-25; `docs/ipv6.md`, nothing built).** Facts found: IPv6 forwarding is already on in the image but the WAN cannot autoconfigure
 (`accept_ra` is ignored with forwarding on), the router's input chain has no ICMPv6 (only the AP's has), the `inet` firewall already applies
 forward rules to both families (so Internet/Isolate need no new switch), and NAT, port forwards, the DNS redirect and the rules page are IPv4

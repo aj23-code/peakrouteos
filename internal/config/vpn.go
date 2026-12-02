@@ -75,6 +75,7 @@ type WGRemote struct {
 	FullTunnel bool        `json:"full_tunnel,omitempty"` // clients send all their traffic through the router
 	Routes     []string    `json:"routes,omitempty"`      // the networks clients send through the tunnel (empty: the router's networks)
 	DNS        bool        `json:"dns,omitempty"`         // clients use this router for DNS
+	Filter     bool        `json:"filter,omitempty"`      // ... and it sends their questions through AdGuard Home (needs DNS)
 	Internet   bool        `json:"internet,omitempty"`
 	Isolated   bool        `json:"isolated,omitempty"`
 	Clients    []VPNClient `json:"clients,omitempty"`
@@ -336,6 +337,9 @@ func (c NetworkConfig) validateVPN(add func(field, format string, args ...any)) 
 			add(f("private_key"), "is not a WireGuard key")
 		}
 		portField(f("listen_port"), r.ListenPort, "the remote access server")
+		if r.Filter && !r.DNS {
+			add(f("filter"), "blocking ads and trackers needs the clients to use this router for DNS: turn that on, or turn the filtering off")
+		}
 		if p, ok := parseNetworkCIDR(r.Network); !ok || p.Bits() < 16 || p.Bits() > 29 {
 			add(f("network"), "must be a private network in CIDR form such as 10.8.0.0/24 (from /16 to /29, no host bits)")
 		} else {
@@ -545,6 +549,9 @@ func RemoteText(r WGRemote) string {
 	}
 	if r.DNS {
 		t += ", DNS from this router"
+		if r.Filter {
+			t += " (ads and trackers filtered)"
+		}
 	}
 	t += ", " + onOff(r.Internet, "internet allowed", "no internet") + ", " + onOff(r.Isolated, "isolated from the Local Networks", "can reach the Local Networks")
 	if r.Disabled {

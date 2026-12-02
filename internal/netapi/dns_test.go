@@ -528,3 +528,44 @@ func TestTheDNSPageChoosesRouterFilteredOrOtherServersPerNetwork(t *testing.T) {
 		t.Errorf("%d %s", rec.Code, rec.Body)
 	}
 }
+
+func TestRemoteAccessIsOnTheDNSPageAndCanFilter(t *testing.T) {
+	e := fwEnv(t)
+	for _, n := range e.dns().Networks {
+		if n.Kind == "vpn" {
+			t.Fatalf("remote access is listed without being set up: %+v", n)
+		}
+	}
+	if rec := e.remote(http.MethodPut, `{"endpoint":"vpn.example.com","dns":true}`); rec.Code != http.StatusOK {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	ra := e.network(t, config.VPNRemoteZone)
+	if ra.Kind != "vpn" || ra.Mode != "router" || ra.Router != "10.8.0.1" || ra.Name != "Remote access" || e.network(t, "lan").Kind != "network" {
+		t.Fatalf("%+v", ra)
+	}
+	if rec := e.putDNSNetwork(config.VPNRemoteZone, `{"servers":[],"filter":true}`); rec.Code != http.StatusOK {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	ra = e.network(t, config.VPNRemoteZone)
+	if ra.Mode != "filter" || !ra.Pending || !e.draft().VPNSettings().WGRemote.Filter {
+		t.Fatalf("%+v", ra)
+	}
+	// other servers do not apply: the clients are told to use this router
+	if rec := e.putDNSNetwork(config.VPNRemoteZone, `{"servers":["1.1.1.1"]}`); rec.Code != http.StatusBadRequest {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	// switching DNS off on the VPN page takes the filtering with it
+	if rec := e.remote(http.MethodPut, `{"dns":false}`); rec.Code != http.StatusOK {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if d := e.draft().VPNSettings().WGRemote; d.Filter || d.DNS {
+		t.Fatalf("%+v", d)
+	}
+	// and filtering without DNS is refused on the DNS page
+	if rec := e.putDNSNetwork(config.VPNRemoteZone, `{"servers":[],"filter":true}`); rec.Code == http.StatusOK {
+		t.Fatalf("filtering was accepted without DNS: %s", rec.Body)
+	}
+	if rec := e.putDNSNetwork("vpn-s1", `{"servers":[]}`); rec.Code != http.StatusNotFound {
+		t.Fatalf("%d", rec.Code)
+	}
+}

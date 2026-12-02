@@ -38,6 +38,15 @@ func (a *API) filteringView(ctx context.Context) filteringResponse {
 			out.Pending = true
 		}
 	}
+	for _, z := range draft.VPNZones() {
+		if _, router := remoteDNS(draft, z.ID); router == "" {
+			continue
+		}
+		out.Networks = append(out.Networks, FilteringNetwork{ID: z.ID, Name: z.Name, Filter: draft.NetworkFilters(z.ID), Running: active.NetworkFilters(z.ID)})
+		if draft.NetworkFilters(z.ID) != active.NetworkFilters(z.ID) {
+			out.Pending = true
+		}
+	}
 	if draft.LanFilter != active.LanFilter {
 		out.Pending = true
 	}

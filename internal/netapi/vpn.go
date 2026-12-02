@@ -574,6 +574,9 @@ func applyRemoteRequest(r *config.WGRemote, req vpnRemoteRequest) error {
 	}
 	if req.DNS != nil {
 		r.DNS = *req.DNS
+		if !r.DNS {
+			r.Filter = false // the filtering is for clients that use this router's DNS
+		}
 	}
 	if req.Internet != nil {
 		r.Internet = *req.Internet

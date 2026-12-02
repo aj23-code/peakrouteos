@@ -109,13 +109,13 @@ window.DNSModule = (function () {
         const notes = (n.notes || []).map(t => `<p class="form-hint net-warn">${escapeHtml(t)}</p>`).join('');
         return `<div class="dns-net" data-id="${id}">
             <div class="dns-net-head"><strong>${escapeHtml(n.name)}</strong>${n.default ? ' <span class="tag tag-ok">default</span>' : ''}${n.pending ? ' <span class="tag tag-draft">Draft</span>' : ''}
-                ${n.dhcp ? '' : ' <span class="tag">no DHCP from the router</span>'}</div>
+                ${n.kind === 'vpn' ? ' <span class="tag">VPN</span>' : n.dhcp ? '' : ' <span class="tag">no DHCP from the router</span>'}</div>
             <div class="form-grid">
                 <div class="form-field"><label for="dns-net-mode-${id}">Devices are told to use</label>
                     <select id="dns-net-mode-${id}" class="role-select" data-net="${id}" data-field="mode"${lock ? ' disabled' : ''}>
                         <option value="router"${f.mode === 'router' ? ' selected' : ''}>This router (${escapeHtml(n.router)})</option>
                         ${filt && (filt.installed || f.mode === 'filter') ? `<option value="filter"${f.mode === 'filter' ? ' selected' : ''}>This router, blocking ads and trackers (AdGuard Home)</option>` : ''}
-                        <option value="custom"${f.mode === 'custom' ? ' selected' : ''}>Other servers</option></select></div>
+                        ${n.kind === 'vpn' ? '' : `<option value="custom"${f.mode === 'custom' ? ' selected' : ''}>Other servers</option>`}</select></div>
                 <div class="form-field${f.mode === 'custom' ? '' : ' hidden'}" data-servers="${id}"><label for="dns-net-servers-${id}">Servers</label>
                     <input type="text" id="dns-net-servers-${id}" data-net="${id}" data-field="servers" value="${escapeHtml(f.servers)}" placeholder="192.168.1.5, 192.168.1.6" autocomplete="off" spellcheck="false" inputmode="decimal"${lock ? ' disabled' : ''}${f.errors.servers ? ' aria-invalid="true"' : ''}>
                     ${errorText(f.errors.servers)}</div>

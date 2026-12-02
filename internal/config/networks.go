@@ -88,7 +88,7 @@ func (c NetworkConfig) NTPAddrs() []string {
 
 // FilterOn reports whether any network sends its DNS through AdGuard Home.
 func (c NetworkConfig) FilterOn() bool {
-	if c.LanFilter {
+	if c.LanFilter || c.wgRemoteFilters() || c.ovRemoteFilters() {
 		return true
 	}
 	for _, n := range c.Networks {

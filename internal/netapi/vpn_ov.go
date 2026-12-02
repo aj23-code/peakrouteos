@@ -615,6 +615,9 @@ func (a *API) HandleVPNOVRemote(w http.ResponseWriter, r *http.Request) {
 		}
 		if req.DNS != nil {
 			rm.DNS = *req.DNS
+			if !rm.DNS {
+				rm.Filter = false // the filtering is for clients that use this router's DNS
+			}
 		}
 		if req.Internet != nil {
 			rm.Internet = *req.Internet
