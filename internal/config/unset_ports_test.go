@@ -36,12 +36,12 @@ func TestUnsetPortsSettingValues(t *testing.T) {
 // the plain router is built as it always was; only the setting changes how
 func TestUnsetPortsCarryNothingIsOptIn(t *testing.T) {
 	c := twoPorts(validNet())
-	if c.Bridged() || c.requiredSchema() != 1 {
+	if c.Bridged() {
 		t.Fatal("a router that has not chosen anything changed")
 	}
 	c.LanUnsetPorts = UnsetPortsNone
-	if !c.Bridged() || c.requiredSchema() != 2 {
-		t.Fatalf("bridged %v, schema %d", c.Bridged(), c.requiredSchema())
+	if !c.Bridged() {
+		t.Fatal("a router whose ports nobody set up carry nothing is built the networks way")
 	}
 	if got := c.NativeNonePorts(); len(got) != 2 {
 		t.Fatalf("both ports carry nothing: %v", got)

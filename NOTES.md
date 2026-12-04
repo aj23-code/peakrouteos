@@ -65,14 +65,14 @@ records what the system does, why it is built that way, and what was learned on 
   `network.json` (active network config), `network.json.staged` (pending candidate),
   `sys.json` (hostname, operation mode, build info), `configured` (flag: first-run setup is done).
 - **network.json versions (2026-12-03/04).** `network.json` and `network.json.staged` start with `"version": N`
-  (`config.NetworkSchemaVersion`, the newest this build reads: 2). A file without one is version 1. The number is
-  not a `NetworkConfig` field (it never shows in a diff); `SaveNetworkConfig` writes the *lowest* version that can say
-  everything in the config (`requiredSchema`): **2** once the default network has its own name or VLAN, a port has
-  `native: "none"`, or a port carries the default network tagged; **1** otherwise, so a router that uses none of it keeps a
-  file every build reads. `LoadNetworkConfig` refuses a higher number than it knows (`ErrNewerNetworkFile`) instead of
-  half-reading it. Limits: builds from before this change do not check the version (they ignore `lan_vlan` and
-  misread a tagged `"lan"`), and a too-new file makes the manager start with an empty network config (as for any unreadable
-  file); rolling back an update past a version-2 file should restore the pre-update copy (not built).
+  (`config.NetworkSchemaVersion`, now 2). **Every build (router, access point) always writes the current version**, plain config
+  or not, so every device says which shape it speaks; a file without the field is version 1 (everything before v2.0.2-beta).
+  The number is not a `NetworkConfig` field (it never shows in a diff). `LoadNetworkConfig` refuses a higher number than it knows
+  (`ErrNewerNetworkFile`) instead of half-reading it. A plain file is the same as a version-1 file apart from the number, which builds
+  from before the field ignore, so they still read it; but they do not check the version (they ignore `lan_vlan` and
+  misread a tagged `"lan"`), so a config that uses the default network's VLAN, `native: "none"` or `lan_unset_ports` must not
+  be rolled back to such a build. A too-new file makes the manager start with an empty network config (as for any unreadable file);
+  restoring the pre-update copy on rollback is not built.
 - **The default network's name and VLAN (built 2026-12-04; plan: "PeakRoute: shared network shape for router, AP and
   switch").** The flat `lan_*` fields stay (they are not folded into `networks[]`: that would change nothing the router does
   and touches ~35 files); two fields were added, `lan_name` and `lan_vlan` (empty/0 = "LAN" and VLAN 1,

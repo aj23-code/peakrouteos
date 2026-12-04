@@ -863,8 +863,8 @@ func LoadAuthConfig(filepath string) (*AuthConfig, error) {
 // file written before the field existed). A build refuses a file with a higher version rather than misread it (NOTES.md,
 // "network.json versions").
 //
-// A file is written as version 2 only when it uses what version 1 cannot say (requiredSchema), so a router that never uses the new
-// features keeps a file every build reads.
+// Every build (router, access point) writes the current version, whatever the config holds. A plain file is the same as a version 1
+// file apart from the number, which builds from before the field ignore, so older builds still read it.
 const NetworkSchemaVersion = 2
 
 // ErrNewerNetworkFile is returned when network.json was written by a newer build than this one.
@@ -880,21 +880,12 @@ func SaveNetworkConfig(filepath string, cfg *NetworkConfig) error {
 	if err != nil {
 		return err
 	}
-	data, err = withNetworkVersion(data, cfg.requiredSchema())
+	data, err = withNetworkVersion(data, NetworkSchemaVersion)
 	if err != nil {
 		return err
 	}
 	// 0600: the file can hold Wi-Fi passphrases
 	return fsutil.WriteFileAtomic(filepath, data, 0600)
-}
-
-// requiredSchema is the lowest version of network.json that can say everything in the config: 2 once the default network has its
-// own name or VLAN, a port carries nothing untagged, or the default network is carried tagged; 1 otherwise.
-func (c NetworkConfig) requiredSchema() int {
-	if c.LanName != "" || c.LanVLAN != 0 || c.LanUnsetPorts == UnsetPortsNone || len(c.NativeNonePorts()) > 0 || len(c.DefaultTaggedPorts()) > 0 {
-		return 2
-	}
-	return 1
 }
 
 // withNetworkVersion puts "version" first in the marshalled object. It is not a NetworkConfig field, so

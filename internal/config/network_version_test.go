@@ -24,31 +24,16 @@ func savedVersion(t *testing.T, cfg NetworkConfig) int {
 	return v.Version
 }
 
-// A config that uses nothing new is written as version 1, so every build reads it.
-func TestPlainConfigIsWrittenAsVersion1(t *testing.T) {
-	if got := savedVersion(t, NetworkConfig{Hostname: "gw"}); got != 1 {
-		t.Fatalf("version = %d", got)
+// Every config is written as the current version, plain or not, so every device says which shape it speaks.
+func TestEveryConfigIsWrittenAsTheCurrentVersion(t *testing.T) {
+	configs := map[string]NetworkConfig{
+		"empty":        {},
+		"plain router": twoPorts(validNet()),
+		"with network": twoPorts(withNets(validNet(), guest())),
+		"default name": func() NetworkConfig { c := twoPorts(validNet()); c.LanName = "Trusted"; return c }(),
+		"access point": {AP: &APConfig{Enabled: true, Ports: []string{"eth0"}}},
 	}
-	if got := savedVersion(t, twoPorts(withNets(validNet(), guest()))); got != 1 {
-		t.Fatalf("version = %d", got)
-	}
-}
-
-// What version 1 cannot say makes the file version 2.
-func TestNewFeaturesMakeTheFileVersion2(t *testing.T) {
-	cases := map[string]func(*NetworkConfig){
-		"default name": func(c *NetworkConfig) { c.LanName = "Trusted" },
-		"default VLAN": func(c *NetworkConfig) { c.LanVLAN = 10 },
-		"no untagged": func(c *NetworkConfig) {
-			c.PortNetworks = map[string]PortNetworks{"eth1": {Native: NativeNone, Tagged: []string{"guest"}}}
-		},
-		"default tagged": func(c *NetworkConfig) {
-			c.PortNetworks = map[string]PortNetworks{"eth1": {Native: "guest", Tagged: []string{"lan"}}}
-		},
-	}
-	for name, edit := range cases {
-		c := twoPorts(withNets(validNet(), guest()))
-		edit(&c)
+	for name, c := range configs {
 		if got := savedVersion(t, c); got != 2 {
 			t.Errorf("%s: version = %d, want 2", name, got)
 		}
