@@ -104,7 +104,7 @@ func networkNotes(c config.NetworkConfig, id string, servers []string, dhcp bool
 
 func networkLabel(c config.NetworkConfig, id string) string {
 	if id == config.DefaultNetworkID {
-		return "LAN"
+		return c.LanDisplayName()
 	}
 	if n, ok := c.FindNetwork(id); ok {
 		return strings.TrimSpace(n.Name)
@@ -130,7 +130,7 @@ func dnsNetworks(active, draft config.NetworkConfig) []DNSNetwork {
 			out[len(out)-1].Notes = []string{}
 		}
 	}
-	add(config.DefaultNetworkID, "LAN", true, draft.LanIP, draft.DHCP, true)
+	add(config.DefaultNetworkID, draft.LanDisplayName(), true, draft.LanIP, draft.DHCP, true)
 	for _, n := range draft.Networks {
 		add(n.ID, strings.TrimSpace(n.Name), false, n.IP, n.DHCP, n.Internet)
 	}

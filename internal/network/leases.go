@@ -157,7 +157,7 @@ func localSubnets(cfg config.NetworkConfig) []localSubnet {
 		}
 		subnets = append(subnets, localSubnet{name, netip.PrefixFrom(a, ones).Masked(), a})
 	}
-	add("LAN", cfg.LanIP, cfg.LanSubnet)
+	add(cfg.LanDisplayName(), cfg.LanIP, cfg.LanSubnet)
 	for _, n := range cfg.Networks {
 		add(n.Name, n.IP, n.Netmask)
 	}

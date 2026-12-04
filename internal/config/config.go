@@ -128,8 +128,12 @@ type NetworkConfig struct {
 	LanInterfaces []string        `json:"lan_interfaces,omitempty"`
 	LanIP         string          `json:"lan_ip,omitempty"`
 	LanSubnet     string          `json:"lan_subnet,omitempty"`
-	DHCP          *DHCPConfig     `json:"dhcp,omitempty"`
-	Routes        []Route         `json:"routes,omitempty"`
+	// The default network's own name and VLAN number (networks.go): empty and 0 mean "LAN" and VLAN 1, as before. The number
+	// matters where the network is carried tagged on a port (PortNetworks.Tagged); where it is untagged it is only a label.
+	LanName string      `json:"lan_name,omitempty"`
+	LanVLAN int         `json:"lan_vlan,omitempty"`
+	DHCP    *DHCPConfig `json:"dhcp,omitempty"`
+	Routes  []Route     `json:"routes,omitempty"`
 	// Addresses kept for particular devices: the DHCP server always gives a device (by its hardware address) the same address
 	Reservations []Reservation `json:"reservations,omitempty"`
 	// Devices the router passes nothing on for (blocked.go)
@@ -147,6 +151,9 @@ type NetworkConfig struct {
 	LanQoSLimitUpKbit   int                     `json:"lan_qos_limit_up_kbit,omitempty"`
 	Networks            []Network               `json:"networks,omitempty"`
 	PortNetworks        map[string]PortNetworks `json:"port_networks,omitempty"`
+	// What a LAN port with no entry in PortNetworks carries: "" (or "default"): the default network, untagged, as always; "none": nothing,
+	// so a device plugged into a port nobody set up reaches no network. A setting a person may leave alone (networks.go).
+	LanUnsetPorts string `json:"lan_unset_ports,omitempty"`
 	// The country this router is used in (ISO 3166-1 code). A router-wide setting: today Wi-Fi uses it to know
 	// which channels and powers are allowed.
 	Country string `json:"country,omitempty"`
@@ -852,8 +859,28 @@ func LoadAuthConfig(filepath string) (*AuthConfig, error) {
 	return &cfg, nil
 }
 
+// NetworkSchemaVersion is the newest shape of network.json this build reads. A file without a "version" is version 1 (every
+// file written before the field existed). A build refuses a file with a higher version rather than misread it (NOTES.md,
+// "network.json versions").
+//
+// A file is written as version 2 only when it uses what version 1 cannot say (requiredSchema), so a router that never uses the new
+// features keeps a file every build reads.
+const NetworkSchemaVersion = 2
+
+// ErrNewerNetworkFile is returned when network.json was written by a newer build than this one.
+var ErrNewerNetworkFile = errors.New("network.json was written by a newer version of this software")
+
+// networkVersion is the one field Load looks at before reading the rest.
+type networkVersion struct {
+	Version int `json:"version"`
+}
+
 func SaveNetworkConfig(filepath string, cfg *NetworkConfig) error {
 	data, err := json.MarshalIndent(cfg, "", " ")
+	if err != nil {
+		return err
+	}
+	data, err = withNetworkVersion(data, cfg.requiredSchema())
 	if err != nil {
 		return err
 	}
@@ -861,10 +888,39 @@ func SaveNetworkConfig(filepath string, cfg *NetworkConfig) error {
 	return fsutil.WriteFileAtomic(filepath, data, 0600)
 }
 
+// requiredSchema is the lowest version of network.json that can say everything in the config: 2 once the default network has its
+// own name or VLAN, a port carries nothing untagged, or the default network is carried tagged; 1 otherwise.
+func (c NetworkConfig) requiredSchema() int {
+	if c.LanName != "" || c.LanVLAN != 0 || c.LanUnsetPorts == UnsetPortsNone || len(c.NativeNonePorts()) > 0 || len(c.DefaultTaggedPorts()) > 0 {
+		return 2
+	}
+	return 1
+}
+
+// withNetworkVersion puts "version" first in the marshalled object. It is not a NetworkConfig field, so
+// comparing two configs never sees it.
+func withNetworkVersion(data []byte, version int) ([]byte, error) {
+	if len(data) < 2 || data[0] != '{' {
+		return nil, fmt.Errorf("network config did not marshal to an object")
+	}
+	head := fmt.Sprintf("{\n \"version\": %d", version)
+	if string(data[1:]) == "\n}" || string(data[1:]) == "}" {
+		return []byte(head + "\n}"), nil
+	}
+	return append([]byte(head+","), data[1:]...), nil
+}
+
 func LoadNetworkConfig(filepath string) (*NetworkConfig, error) {
 	data, err := os.ReadFile(filepath)
 	if err != nil {
 		return nil, err
+	}
+	var v networkVersion
+	if err := json.Unmarshal(data, &v); err != nil {
+		return nil, err
+	}
+	if v.Version > NetworkSchemaVersion {
+		return nil, fmt.Errorf("%w (file version %d, this build reads up to %d)", ErrNewerNetworkFile, v.Version, NetworkSchemaVersion)
 	}
 	var cfg NetworkConfig
 	if err := json.Unmarshal(data, &cfg); err != nil {

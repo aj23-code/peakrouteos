@@ -341,9 +341,10 @@ func (s *Service) chooseOwnPorts(restored config.NetworkConfig, c PortChoice) co
 	cur := s.Manager.NetworkConfig()
 	restored.WanInterface = c.Wan
 	restored.LanInterfaces = append([]string(nil), c.Lan...)
+	restored.LanUnsetPorts = cur.LanUnsetPorts // what a port nobody set up carries belongs to this router's ports
 	keepOwnWan2(&restored, cur)
 	restored.Interfaces = append([]config.SystemInterface(nil), cur.Interfaces...)
-	exists := map[string]bool{"": true, config.DefaultNetworkID: true}
+	exists := map[string]bool{"": true, config.DefaultNetworkID: true, config.NativeNone: true}
 	for _, n := range restored.Networks {
 		exists[n.ID] = true
 	}
@@ -383,10 +384,11 @@ func (s *Service) keepOwnPorts(restored config.NetworkConfig) config.NetworkConf
 	cur := s.Manager.NetworkConfig()
 	restored.WanInterface = cur.WanInterface
 	restored.LanInterfaces = append([]string(nil), cur.LanInterfaces...)
+	restored.LanUnsetPorts = cur.LanUnsetPorts // what a port nobody set up carries belongs to this router's ports
 	keepOwnWan2(&restored, cur)
 	restored.Interfaces = append([]config.SystemInterface(nil), cur.Interfaces...)
 	// the ports keep what they carry, as far as the restored networks exist
-	exists := map[string]bool{"": true, config.DefaultNetworkID: true}
+	exists := map[string]bool{"": true, config.DefaultNetworkID: true, config.NativeNone: true}
 	for _, n := range restored.Networks {
 		exists[n.ID] = true
 	}

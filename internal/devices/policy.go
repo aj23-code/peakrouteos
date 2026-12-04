@@ -31,7 +31,7 @@ func networkOf(cfg config.NetworkConfig, a netip.Addr) (id, name string, filtere
 		return bits != 0 && netip.PrefixFrom(base, ones).Masked().Contains(a)
 	}
 	if in(cfg.LanIP, cfg.LanSubnet) {
-		return config.DefaultNetworkID, "LAN", cfg.LanFilter, true
+		return config.DefaultNetworkID, cfg.LanDisplayName(), cfg.LanFilter, true
 	}
 	for _, n := range cfg.Networks {
 		if in(n.IP, n.Netmask) {

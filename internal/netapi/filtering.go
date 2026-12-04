@@ -30,7 +30,7 @@ func (a *API) filteringView(ctx context.Context) filteringResponse {
 	active := a.Manager.NetworkConfig()
 	draft, _ := a.Manager.StagedNetworkConfig()
 	out := filteringResponse{Enabled: active.FilterOn(), Pending: active.FilterOn() != draft.FilterOn(), Networks: []FilteringNetwork{}}
-	out.Networks = append(out.Networks, FilteringNetwork{ID: config.DefaultNetworkID, Name: "LAN", Filter: draft.LanFilter, Running: active.LanFilter})
+	out.Networks = append(out.Networks, FilteringNetwork{ID: config.DefaultNetworkID, Name: draft.LanDisplayName(), Filter: draft.LanFilter, Running: active.LanFilter})
 	for _, n := range draft.Networks {
 		was, _ := active.FindNetwork(n.ID)
 		out.Networks = append(out.Networks, FilteringNetwork{ID: n.ID, Name: n.Name, Filter: n.Filter, Running: was.Filter})

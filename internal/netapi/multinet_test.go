@@ -252,24 +252,60 @@ func TestChangingTheDefaultNetwork(t *testing.T) {
 	}
 }
 
-func TestWhatMakesTheDefaultNetworkTheDefaultCannotBeChanged(t *testing.T) {
+func TestOnlyTheDefaultNetworksInternetAccessCannotBeChanged(t *testing.T) {
 	e := standard(t)
-	for field, body := range map[string]string{
-		"name":     `{"name":"Home","ip":"192.168.1.1","netmask":"255.255.255.0"}`,
-		"vlan":     `{"vlan":5,"ip":"192.168.1.1","netmask":"255.255.255.0"}`,
-		"internet": `{"internet":false,"ip":"192.168.1.1","netmask":"255.255.255.0"}`,
-	} {
-		rec := e.net(http.MethodPut, "lan", body)
-		if rec.Code != http.StatusBadRequest || !errorFields(t, rec)[field] {
-			t.Errorf("%s: %d %s", field, rec.Code, rec.Body)
-		}
+	rec := e.net(http.MethodPut, "lan", `{"internet":false,"ip":"192.168.1.1","netmask":"255.255.255.0"}`)
+	if rec.Code != http.StatusBadRequest || !errorFields(t, rec)["internet"] {
+		t.Errorf("internet: %d %s", rec.Code, rec.Body)
 	}
-	// saying what is already true is fine
+	// saying what is already true is fine, and stores nothing
 	if rec := e.net(http.MethodPut, "lan", `{"name":"LAN","vlan":1,"internet":true,"ip":"192.168.1.1","netmask":"255.255.255.0"}`); rec.Code != 200 {
 		t.Errorf("%d %s", rec.Code, rec.Body)
 	}
+	if d := e.draft(); d.LanName != "" || d.LanVLAN != 0 {
+		t.Errorf("the plain name and VLAN 1 were stored: %q %d", d.LanName, d.LanVLAN)
+	}
 	if e.stageFileExists() {
 		t.Error("a rejected edit left a draft")
+	}
+}
+
+func TestRenamingTheDefaultNetworkAndMovingItsVLAN(t *testing.T) {
+	e := standard(t)
+	rec := e.net(http.MethodPut, "lan", `{"name":"Trusted","vlan":10,"ip":"192.168.1.1","netmask":"255.255.255.0"}`)
+	if rec.Code != 200 {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if n := decodeInto[Network](t, rec); n.Name != "Trusted" || n.VLAN != 10 || !n.Default || n.ID != "lan" || !n.Pending {
+		t.Fatalf("%+v", n)
+	}
+	if d := e.draft(); d.LanName != "Trusted" || d.LanVLAN != 10 {
+		t.Fatalf("not staged: %q %d", d.LanName, d.LanVLAN)
+	}
+	if e.mgr.NetworkConfig().LanName != "" {
+		t.Fatal("the change went live without a commit")
+	}
+	// the other pages follow the new name
+	if v := e.api.networksView(); v.Networks[0].Name != "Trusted" || v.Networks[0].VLAN != 10 {
+		t.Fatalf("%+v", v.Networks[0])
+	}
+}
+
+func TestTheDefaultNetworkNameAndVLANAreChecked(t *testing.T) {
+	e := standard(t)
+	e.create(newGuest) // net2: "Guest", VLAN 20
+	for field, body := range map[string]string{
+		"vlan": `{"vlan":20,"ip":"192.168.1.1","netmask":"255.255.255.0"}`,
+		"name": `{"name":"Guest","ip":"192.168.1.1","netmask":"255.255.255.0"}`,
+	} {
+		rec := e.net(http.MethodPut, "lan", body)
+		fields := errorFields(t, rec)
+		if rec.Code != http.StatusBadRequest || !(fields[field] || fields["lan_"+field]) {
+			t.Errorf("%s: %d %s", field, rec.Code, rec.Body)
+		}
+	}
+	if d := e.draft(); d.LanName != "" || d.LanVLAN != 0 {
+		t.Errorf("a refused edit changed the draft: %q %d", d.LanName, d.LanVLAN)
 	}
 }
 
@@ -508,10 +544,11 @@ func TestPortNetworkErrorsNameThePortAndField(t *testing.T) {
 	e := standard(t)
 	e.create(newGuest)
 	for name, tc := range map[string]struct{ body, field string }{
-		"unknown native":    {`{"assignments":{"eth2":"lan"},"networks":{"eth2":{"native":"nope"}}}`, "port_networks.eth2.native"},
-		"unknown tagged":    {`{"assignments":{"eth2":"lan"},"networks":{"eth2":{"tagged":["nope"]}}}`, "port_networks.eth2.tagged"},
-		"default tagged":    {`{"assignments":{"eth2":"lan"},"networks":{"eth2":{"native":"net2","tagged":["lan"]}}}`, "port_networks.eth2.tagged"},
-		"native and tagged": {`{"assignments":{"eth2":"lan"},"networks":{"eth2":{"native":"net2","tagged":["net2"]}}}`, "port_networks.eth2.tagged"},
+		"unknown native":              {`{"assignments":{"eth2":"lan"},"networks":{"eth2":{"native":"nope"}}}`, "port_networks.eth2.native"},
+		"unknown tagged":              {`{"assignments":{"eth2":"lan"},"networks":{"eth2":{"tagged":["nope"]}}}`, "port_networks.eth2.tagged"},
+		"default native and tagged":   {`{"assignments":{"eth2":"lan"},"networks":{"eth2":{"tagged":["lan"]}}}`, "port_networks.eth2.tagged"},
+		"no untagged, nothing tagged": {`{"assignments":{"eth2":"lan"},"networks":{"eth2":{"native":"none"}}}`, "port_networks.eth2.native"},
+		"native and tagged":           {`{"assignments":{"eth2":"lan"},"networks":{"eth2":{"native":"net2","tagged":["net2"]}}}`, "port_networks.eth2.tagged"},
 	} {
 		rec := e.putJSON(e.api.HandlePorts, tc.body)
 		if rec.Code != http.StatusBadRequest || !errorFields(t, rec)[tc.field] {
@@ -659,5 +696,89 @@ func TestServingTheTimeIsOffForANewNetworkAndSetPerNetwork(t *testing.T) {
 	}
 	if rec := e.net(http.MethodPut, "net2", `{"ip":"10.20.0.1","netmask":"255.255.255.0","ntp":false}`); rec.Code != http.StatusOK || e.draft().Networks[0].NTP {
 		t.Errorf("%d %s", rec.Code, rec.Body)
+	}
+}
+
+// ---- ports nobody set up --------------------------------------------------------------------------
+
+func TestPortsNobodySetUpCarryTheDefaultNetworkUnlessToldOtherwise(t *testing.T) {
+	e := standard(t)
+	resp := decodeInto[portsResponse](t, e.get(e.api.HandlePorts))
+	if resp.UnsetPorts != "default" || resp.UnsetPortsPending {
+		t.Fatalf("%+v", resp)
+	}
+	if p := portByName(t, resp.Ports, "eth1"); p.Native != "lan" {
+		t.Fatalf("eth1 = %+v", p)
+	}
+}
+
+func TestSettingPortsNobodySetUpToCarryNothing(t *testing.T) {
+	e := standard(t)
+	e.create(newGuest)
+	// eth1 is told to carry the default network; eth2 is a LAN port nobody set up
+	rec := e.putJSON(e.api.HandlePorts, `{"assignments":{"eth2":"lan"},"unset_ports":"none","networks":{"eth1":{"native":"lan"}}}`)
+	if rec.Code != 200 {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	resp := decodeInto[portsResponse](t, rec)
+	if resp.UnsetPorts != "none" || !resp.UnsetPortsPending {
+		t.Fatalf("%+v", resp)
+	}
+	if p := portByName(t, resp.Ports, "eth1"); p.Native != "lan" {
+		t.Errorf("a port that says it carries the default network still does: %+v", p)
+	}
+	if p := portByName(t, resp.Ports, "eth2"); p.Native != "none" || len(p.Tagged) != 0 || !p.Pending {
+		t.Errorf("a port with no setting carries nothing: %+v", p)
+	}
+	if d := e.draft(); d.LanUnsetPorts != "none" || d.LanUnsetPorts == e.mgr.NetworkConfig().LanUnsetPorts {
+		t.Errorf("the setting is not staged: %q", d.LanUnsetPorts)
+	}
+	// saving the page again with what it shows must keep it: the port that carries nothing is stored as nothing
+	rec = e.putJSON(e.api.HandlePorts, `{"assignments":{"eth2":"lan"},"networks":{"eth1":{"native":"lan"},"eth2":{"native":"none"}}}`)
+	if rec.Code != 200 {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if _, stored := e.draft().PortNetworks["eth2"]; stored {
+		t.Errorf("a port that carries nothing needs no entry: %+v", e.draft().PortNetworks)
+	}
+	// and the other way: back to the default network for ports nobody set up
+	rec = e.putJSON(e.api.HandlePorts, `{"assignments":{"eth2":"lan"},"unset_ports":"default"}`)
+	if rec.Code != 200 {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if p := portByName(t, decodeInto[portsResponse](t, rec).Ports, "eth2"); p.Native != "lan" {
+		t.Errorf("%+v", p)
+	}
+}
+
+func TestUnsetPortsSettingIsChecked(t *testing.T) {
+	e := standard(t)
+	rec := e.putJSON(e.api.HandlePorts, `{"assignments":{"eth2":"lan"},"unset_ports":"everything"}`)
+	if rec.Code != http.StatusBadRequest || !errorFields(t, rec)["unset_ports"] {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if e.draft().LanUnsetPorts != "" {
+		t.Fatal("a refused save changed the draft")
+	}
+}
+
+func TestANetworkOnANoneSettingRouterDoesNotLoseItsDefaultPorts(t *testing.T) {
+	e := standard(t)
+	e.create(newGuest)
+	e.putJSON(e.api.HandlePorts, `{"assignments":{"eth2":"lan"},"unset_ports":"none","networks":{"eth1":{"native":"lan","tagged":["net2"]}}}`)
+	// deleting the network leaves eth1 carrying the default network, which it said it does
+	if rec := e.do(e.api.HandleNetwork, http.MethodDelete, "", ""); rec.Code != 400 {
+		// the id in the test request is "lan": deleting the default is refused, as always
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	req := httptest.NewRequest(http.MethodDelete, "/x", nil)
+	req.SetPathValue("id", "net2")
+	rec := httptest.NewRecorder()
+	e.api.HandleNetwork(rec, req)
+	if rec.Code != 200 {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if pn, ok := e.draft().PortNetworks["eth1"]; !ok || pn.NativeID() != "lan" {
+		t.Fatalf("eth1 lost its place on the default network: %+v", e.draft().PortNetworks)
 	}
 }

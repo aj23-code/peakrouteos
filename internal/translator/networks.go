@@ -19,6 +19,9 @@ import (
 // Separate bridges keep the networks apart at layer 2; the firewall decides what crosses between them.
 
 func vlanOf(cfg config.NetworkConfig, id string) int {
+	if id == config.DefaultNetworkID {
+		return cfg.LanVLANID()
+	}
 	if n, ok := cfg.FindNetwork(id); ok {
 		return n.VLAN
 	}
@@ -32,7 +35,7 @@ func networkIface(n config.Network) string { return fmt.Sprintf("br%d", n.VLAN) 
 // address says.
 func NetworkOfInterface(cfg config.NetworkConfig, dev string) string {
 	if dev == LanTarget(cfg) {
-		return "LAN"
+		return cfg.LanDisplayName()
 	}
 	for _, n := range cfg.Networks {
 		if dev == networkIface(n) {
@@ -45,7 +48,7 @@ func NetworkOfInterface(cfg config.NetworkConfig, dev string) string {
 // InterfaceOfNetwork is the interface a network lives on, by the name the Clients list gives it ("LAN" or the network's name): the inverse
 // of NetworkOfInterface. "" when there is no such network.
 func InterfaceOfNetwork(cfg config.NetworkConfig, name string) string {
-	if name == "LAN" {
+	if name == cfg.LanDisplayName() {
 		return LanTarget(cfg)
 	}
 	for _, n := range cfg.Networks {
@@ -60,7 +63,7 @@ func InterfaceOfNetwork(cfg config.NetworkConfig, name string) string {
 func defaultPorts(cfg config.NetworkConfig) []string {
 	var out []string
 	for _, port := range cfg.LanInterfaces {
-		if cfg.PortNetworks[port].NativeID() == config.DefaultNetworkID {
+		if cfg.PortNets(port).NativeID() == config.DefaultNetworkID {
 			out = append(out, port)
 		}
 	}
@@ -70,11 +73,21 @@ func defaultPorts(cfg config.NetworkConfig) []string {
 	return out
 }
 
+// defaultMembers is what is bridged into the default network: its untagged ports and Wi-Fi links, then its VLAN interface on each port
+// that carries it tagged.
+func defaultMembers(cfg config.NetworkConfig) []string {
+	out := defaultPorts(cfg)
+	for _, port := range cfg.DefaultTaggedPorts() {
+		out = append(out, fmt.Sprintf("%s.%d", port, cfg.LanVLANID()))
+	}
+	return out
+}
+
 // networkMembers lists what is bridged into a network: its untagged ports, then its VLAN interfaces.
 func networkMembers(cfg config.NetworkConfig, n config.Network) []string {
 	var members []string
 	for _, port := range cfg.LanInterfaces {
-		if cfg.PortNetworks[port].NativeID() == n.ID {
+		if cfg.PortNets(port).NativeID() == n.ID {
 			members = append(members, port)
 		}
 	}
@@ -82,7 +95,7 @@ func networkMembers(cfg config.NetworkConfig, n config.Network) []string {
 		members = append(members, st.Name)
 	}
 	for _, port := range cfg.LanInterfaces {
-		for _, t := range cfg.PortNetworks[port].Tagged {
+		for _, t := range cfg.PortNets(port).Tagged {
 			if t == n.ID {
 				members = append(members, fmt.Sprintf("%s.%d", port, n.VLAN))
 			}
@@ -106,7 +119,7 @@ func carriedBy(cfg config.NetworkConfig, id string) bool {
 		return true
 	}
 	for _, port := range cfg.LanInterfaces {
-		pn := cfg.PortNetworks[port]
+		pn := cfg.PortNets(port)
 		if pn.NativeID() == id {
 			return true
 		}
@@ -146,9 +159,18 @@ func renderInterfacesNetworks(cfg config.NetworkConfig, lan string) string {
 	writeWanStanzas(&b, cfg)
 	writeStationStanzas(&b, cfg)
 
+	// a port that carries nothing untagged is in no bridge: bring it up itself when it carries tagged networks (their VLAN interfaces
+	// sit on it); one that carries nothing at all stays down
+	for _, port := range cfg.NativeNonePorts() {
+		if len(cfg.PortNets(port).Tagged) == 0 {
+			continue
+		}
+		fmt.Fprintf(&b, "auto %s\niface %s inet manual\n\n", port, port)
+	}
+
 	// a VLAN interface for every port that carries a network tagged
 	for _, port := range cfg.LanInterfaces {
-		tagged := append([]string(nil), cfg.PortNetworks[port].Tagged...)
+		tagged := append([]string(nil), cfg.PortNets(port).Tagged...)
 		sort.Slice(tagged, func(i, j int) bool { return vlanOf(cfg, tagged[i]) < vlanOf(cfg, tagged[j]) })
 		for _, id := range tagged {
 			name := fmt.Sprintf("%s.%d", port, vlanOf(cfg, id))
@@ -162,7 +184,7 @@ func renderInterfacesNetworks(cfg config.NetworkConfig, lan string) string {
 	fmt.Fprintf(&b, "    address %s\n", cfg.LanIP)
 	fmt.Fprintf(&b, "    netmask %s\n", cfg.LanSubnet)
 	if lan == "br0" {
-		fmt.Fprintf(&b, "    bridge_ports %s\n", portList(defaultPorts(cfg)))
+		fmt.Fprintf(&b, "    bridge_ports %s\n", portList(defaultMembers(cfg)))
 	}
 
 	for _, n := range cfg.Networks {

@@ -48,7 +48,7 @@ type networksResponse struct {
 const lanID = config.DefaultNetworkID
 
 // The fields of the configuration the default network owns (the file's own names).
-var networkFields = []string{"lan_ip", "lan_subnet", "lan_interfaces", "lan_isolated", "lan_mdns", "lan_ntp", "lan_filter", "dhcp_enabled", "dhcp_range_start", "dhcp_range_end", "dhcp_lease_time"}
+var networkFields = []string{"lan_name", "lan_vlan", "lan_ip", "lan_subnet", "lan_interfaces", "lan_isolated", "lan_mdns", "lan_ntp", "lan_filter", "dhcp_enabled", "dhcp_range_start", "dhcp_range_end", "dhcp_lease_time"}
 
 func toDHCP(d *config.DHCPConfig) *DHCP {
 	if d == nil {
@@ -73,7 +73,7 @@ func fromDHCP(d *DHCP) *config.DHCPConfig {
 func networkPorts(c config.NetworkConfig, id string) (native, tagged []string) {
 	native, tagged = []string{}, []string{}
 	for _, port := range c.LanInterfaces {
-		pn := c.PortNetworks[port]
+		pn := c.PortNets(port)
 		if pn.NativeID() == id {
 			native = append(native, port)
 		}
@@ -91,7 +91,7 @@ func samePorts(a, b []string) bool { return strings.Join(a, ",") == strings.Join
 func networkView(active, draft config.NetworkConfig, id string) (Network, bool) {
 	n := Network{ID: id, Default: id == lanID}
 	if n.Default {
-		n.Name, n.VLAN, n.IP, n.Netmask = "LAN", 1, draft.LanIP, draft.LanSubnet
+		n.Name, n.VLAN, n.IP, n.Netmask = draft.LanDisplayName(), draft.LanVLANID(), draft.LanIP, draft.LanSubnet
 		n.DHCP, n.Internet, n.Isolated, n.MDNS, n.NTP, n.Filter = toDHCP(draft.DHCP), true, draft.LanIsolated, draft.LanMDNS, draft.LanNTP, draft.LanFilter
 		n.Pending = changedIn(active, draft, networkFields...)
 	} else {
@@ -332,16 +332,10 @@ func (a *API) putNetwork(w http.ResponseWriter, r *http.Request, id string) {
 	a.answer(w, err, http.StatusOK, id, "These settings cannot be saved: ")
 }
 
-// editDefault changes the default network: its address, DHCP and isolation. What makes it the
-// default (its name, VLAN 1, and its access to the internet) cannot be changed.
+// editDefault changes the default network: its name, VLAN, address, DHCP and isolation. What stays fixed is its id and its access to
+// the internet. A name left out, or the plain "LAN", and VLAN 1 are stored as nothing, so a router that never changes them keeps its file as it was.
 func (a *API) editDefault(c *config.NetworkConfig, req networkRequest) error {
 	var problems config.ValidationError
-	if req.Name != nil && strings.TrimSpace(*req.Name) != "LAN" {
-		problems = append(problems, config.FieldError{Field: "name", Message: "the default network cannot be renamed"})
-	}
-	if req.VLAN != nil && *req.VLAN != 1 {
-		problems = append(problems, config.FieldError{Field: "vlan", Message: "the default network is VLAN 1"})
-	}
 	if req.Internet != nil && !*req.Internet {
 		problems = append(problems, config.FieldError{Field: "internet", Message: "the default network always has internet access"})
 	}
@@ -349,6 +343,20 @@ func (a *API) editDefault(c *config.NetworkConfig, req networkRequest) error {
 		return problems
 	}
 
+	if req.Name != nil {
+		name := strings.TrimSpace(*req.Name)
+		if name == config.DefaultNetworkName {
+			name = ""
+		}
+		c.LanName = name
+	}
+	if req.VLAN != nil {
+		v := *req.VLAN
+		if v == config.DefaultNetworkVLAN {
+			v = 0
+		}
+		c.LanVLAN = v
+	}
 	c.LanIP = strings.TrimSpace(req.IP)
 	c.LanSubnet = strings.TrimSpace(req.Netmask)
 	if req.DHCP != nil {
@@ -371,7 +379,7 @@ func (a *API) editDefault(c *config.NetworkConfig, req networkRequest) error {
 	// is checked when the draft is committed. A disabled DHCP server needs no range, so only the
 	// fields that apply are reported. A new address that overlaps another network is reported too.
 	v := c.Validate()
-	return withReservations(ownedErrorsOrNil(v, "lan_ip", "lan_subnet", "dhcp_range_start", "dhcp_range_end", "dhcp_lease_time", "lan_dns_servers", "networks"), v)
+	return withReservations(ownedErrorsOrNil(v, "lan_name", "lan_vlan", "lan_ip", "lan_subnet", "dhcp_range_start", "dhcp_range_end", "dhcp_lease_time", "lan_dns_servers", "networks"), v)
 }
 
 func (a *API) deleteNetwork(w http.ResponseWriter, id string) {
@@ -438,7 +446,7 @@ func (a *API) deleteNetwork(w http.ResponseWriter, id string) {
 				}
 			}
 			pn.Tagged = keep
-			if pn.IsDefault() {
+			if pn.IsDefault() && !c.UnsetPortsCarryNothing() {
 				delete(c.PortNetworks, port)
 			} else {
 				c.PortNetworks[port] = pn

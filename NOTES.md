@@ -64,6 +64,47 @@ records what the system does, why it is built that way, and what was learned on 
 - **Files** (in the config directory): `auth.json` (users, session timeout; mode 0600),
   `network.json` (active network config), `network.json.staged` (pending candidate),
   `sys.json` (hostname, operation mode, build info), `configured` (flag: first-run setup is done).
+- **network.json versions (2026-12-03/04).** `network.json` and `network.json.staged` start with `"version": N`
+  (`config.NetworkSchemaVersion`, the newest this build reads: 2). A file without one is version 1. The number is
+  not a `NetworkConfig` field (it never shows in a diff); `SaveNetworkConfig` writes the *lowest* version that can say
+  everything in the config (`requiredSchema`): **2** once the default network has its own name or VLAN, a port has
+  `native: "none"`, or a port carries the default network tagged; **1** otherwise, so a router that uses none of it keeps a
+  file every build reads. `LoadNetworkConfig` refuses a higher number than it knows (`ErrNewerNetworkFile`) instead of
+  half-reading it. Limits: builds from before this change do not check the version (they ignore `lan_vlan` and
+  misread a tagged `"lan"`), and a too-new file makes the manager start with an empty network config (as for any unreadable
+  file); rolling back an update past a version-2 file should restore the pre-update copy (not built).
+- **The default network's name and VLAN (built 2026-12-04; plan: "PeakRoute: shared network shape for router, AP and
+  switch").** The flat `lan_*` fields stay (they are not folded into `networks[]`: that would change nothing the router does
+  and touches ~35 files); two fields were added, `lan_name` and `lan_vlan` (empty/0 = "LAN" and VLAN 1,
+  `LanDisplayName()`, `LanVLANID()`), and the API/pages show and edit them (`PUT /api/v1/networks/lan` takes `name` and
+  `vlan`; the plain name and VLAN 1 are stored as nothing). The id stays `"lan"`. **The VLAN number only does something
+  where the default network is carried tagged**: untagged (the old and still the usual case) it is only a label, and a router
+  that never carries it tagged renders byte for byte as before (`TestTheDefaultNetworksVLANIsOnlyALabelWhileItIsUntagged`).
+  The hardening this is for: a port can now carry **no untagged network** (`port_networks.<port>.native: "none"`, `config.NativeNone`;
+  it needs at least one tagged network) and **the default network tagged** (`tagged` may hold `"lan"` unless it is also the
+  native one). `NetworkConfig.Bridged()` is true for those too, so such a router is built the networks way: a trunk port with
+  nothing untagged gets `auto <port> / iface <port> inet manual` and is in no bridge, the default network's bridge `br0` holds
+  `<port>.<vlan>` for each port that carries it tagged (`defaultMembers`), and `LanTarget` is `br0` whenever the default is
+  carried tagged. Validation: `lan_name` as other names (reserved words default/none, unique against the other networks' names),
+  `lan_vlan` 1 to 4094 and not shared with another network (other networks stay 2 to 4094), default tagged needs DHCP set up
+  (`dhcp_enabled`, as for extra networks) and a port name short enough for `<port>.<vlan>`. Names everywhere come from
+  `LanDisplayName()` (Clients, Firewall tabs, DNS, QoS, filtering, reservations, ports, diff); the Review diff has rows
+  "Default network name/VLAN" and says "no untagged network". Backup restore keeps `native: "none"`. UI: the Networks page card of the
+  default network has editable Name and VLAN ID; the Ports page has "No untagged network" and the default in the tagged list
+  (only shown when there is more than one network). Checked in the preview sandbox (rename, VLAN 10, a trunk port, the
+  review); **not on hardware**. Not built: a warning when a change moves the network the admin session arrives on (the
+  draft/confirm/revert timer is the protection), the AP side (it still has bare Wi-Fi VLAN numbers), the switch schema.
+- **Ports nobody set up (built 2026-12-04).** An optional setting, `lan_unset_ports` (`"default"` or empty: what every router
+  did until now, `"none"`): what a LAN port with no entry in `port_networks` carries. Default: the default network untagged.
+  `"none"`: nothing, so a device in a spare port reaches no network; the port gets no stanza and stays down, and is in no bridge
+  (a trunk port with tagged networks is still brought up, its VLAN interfaces sit on it). Read a port only through
+  `NetworkConfig.PortNets(port)`, never the map: it applies the setting. With the setting on, a port that is meant to carry the
+  default network has an explicit entry (`{"native":"lan"}`; the ports API stores it, and drops an entry that says "none and nothing
+  tagged" since that is the same as no entry). A router on `"none"` is built the networks way (`Bridged()`), the file is version 2,
+  and the plan notes "No LAN port carries the default network" when none does. Ports API: `unset_ports` in GET and PUT, `set` per
+  port (it has an entry of its own); the page sends only the ports the person changed, so ports nobody set up stay so. Ports page:
+  a select under the table, with a warning (not a block) when no LAN port would carry the default network. Backup restore keeps this
+  router's own setting. Review diff row "Ports nobody set up carry". Checked in the preview sandbox; **not on hardware**.
 - **`Manager` is the single owner.** State is loaded once at startup and then read from memory.
   Reads return copies (so a caller cannot mutate live config). Every change works on a copy,
   saves to disk, and only then updates memory, so a failed save never leaves memory ahead of disk.

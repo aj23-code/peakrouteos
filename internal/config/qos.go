@@ -106,7 +106,7 @@ func (c NetworkConfig) QoSClasses() []QoSClass {
 	type net struct {
 		id, name string
 	}
-	nets := []net{{DefaultNetworkID, "LAN"}}
+	nets := []net{{DefaultNetworkID, c.LanDisplayName()}}
 	for _, n := range c.Networks {
 		nets = append(nets, net{n.ID, n.Name})
 	}

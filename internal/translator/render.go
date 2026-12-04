@@ -90,7 +90,7 @@ type ManagedDir struct {
 // the br0 bridge when several ports are combined.
 func LanTarget(cfg config.NetworkConfig) string {
 	// a Wi-Fi network on the default network needs a bridge to join, whatever the number of ports
-	if ports := defaultPorts(cfg); len(ports) == 1 && !wifiOnDefaultNetwork(cfg) {
+	if ports := defaultPorts(cfg); len(ports) == 1 && !wifiOnDefaultNetwork(cfg) && len(cfg.DefaultTaggedPorts()) == 0 {
 		return ports[0]
 	}
 	return "br0"

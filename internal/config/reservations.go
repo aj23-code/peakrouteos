@@ -33,7 +33,7 @@ type reservationNetwork struct {
 func (c NetworkConfig) reservationNetworks(lanPrefix netip.Prefix, lanOK bool, lanIP netip.Addr) []reservationNetwork {
 	var out []reservationNetwork
 	if lanOK {
-		out = append(out, reservationNetwork{"LAN", lanPrefix, lanIP, c.DHCP != nil && c.DHCP.Enabled})
+		out = append(out, reservationNetwork{c.LanDisplayName(), lanPrefix, lanIP, c.DHCP != nil && c.DHCP.Enabled})
 	}
 	for _, n := range c.Networks {
 		ip, ipOK := parseIPv4(n.IP)

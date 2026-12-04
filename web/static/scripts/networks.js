@@ -56,7 +56,7 @@ window.NetworksModule = (function () {
     // ---------------------------------------------------------------- rendering
 
     const FIELDS = ['name', 'vlan', 'ip', 'netmask', 'start', 'end', 'lease'];
-    const ERROR_FIELD = { name: 'name', vlan: 'vlan', ip: 'ip', netmask: 'netmask', 'dhcp.range_start': 'start', 'dhcp.range_end': 'end', 'dhcp.lease_time': 'lease' };
+    const ERROR_FIELD = { name: 'name', vlan: 'vlan', lan_name: 'name', lan_vlan: 'vlan', ip: 'ip', netmask: 'netmask', 'dhcp.range_start': 'start', 'dhcp.range_end': 'end', 'dhcp.lease_time': 'lease' };
 
     function inputHtml(c, field, label, opts) {
         const id = `${c.key}-${field}`;
@@ -92,7 +92,7 @@ window.NetworksModule = (function () {
         const isDefault = !c.isNew && n.default;
         const dirty = isDirty(c);
         const lock = !editable || busy;
-        const title = c.isNew ? (c.form.name.trim() || 'New network') : (isDefault ? 'LAN' : (n.name || n.id));
+        const title = c.isNew ? (c.form.name.trim() || 'New network') : (n.name || n.id);
         const dhcpOn = c.form.dhcpEnabled;
         const vlanTag = c.isNew ? '' : `<span class="tag">VLAN ${n.vlan}</span>`;
 
@@ -106,8 +106,8 @@ window.NetworksModule = (function () {
             </div>
 
             <div class="form-grid">
-                ${isDefault ? '' : inputHtml(c, 'name', 'Name', { placeholder: 'Guest' })}
-                ${isDefault ? '' : inputHtml(c, 'vlan', 'VLAN ID', { placeholder: '20', mode: 'numeric' })}
+                ${inputHtml(c, 'name', 'Name', { placeholder: isDefault ? 'LAN' : 'Guest' })}
+                ${inputHtml(c, 'vlan', 'VLAN ID', { placeholder: isDefault ? '1' : '20', mode: 'numeric' })}
                 ${inputHtml(c, 'ip', 'Router address', { placeholder: '192.168.1.1', mode: 'decimal' })}
                 ${inputHtml(c, 'netmask', 'Netmask', { placeholder: '255.255.255.0', mode: 'decimal' })}
                 <div class="form-field form-field--wide"><span class="form-label">Ports</span>${portsHtml(c)}</div>
@@ -158,7 +158,7 @@ window.NetworksModule = (function () {
     function optionLabel(c) {
         if (c.isNew) return (c.form.name.trim() || 'New network') + ' (new)';
         const n = c.server;
-        let label = n.default ? 'LAN' : `${n.name || n.id} (VLAN ${n.vlan})`;
+        let label = `${n.name || n.id} (VLAN ${n.vlan})`;
         if (isDirty(c)) label += ' \u2022 unsaved';
         else if (n.pending) label += ' \u2022 draft';
         return label;
@@ -207,11 +207,9 @@ window.NetworksModule = (function () {
         const f = c.form;
         const body = { ip: f.ip.trim(), netmask: f.netmask.trim(), isolated: f.isolated, mdns: f.mdns, ntp: f.ntp };
         const isDefault = !c.isNew && c.server.default;
-        if (!isDefault) {
-            body.name = f.name.trim();
-            body.vlan = /^\d+$/.test(f.vlan.trim()) ? parseInt(f.vlan.trim(), 10) : 0;
-            body.internet = f.internet;
-        }
+        body.name = f.name.trim();
+        body.vlan = /^\d+$/.test(f.vlan.trim()) ? parseInt(f.vlan.trim(), 10) : 0;
+        if (!isDefault) body.internet = f.internet;
         // A network with no DHCP server that stays that way (or a default network whose DHCP is not
         // managed yet and was left alone) sends nothing about DHCP
         const had = !c.isNew && c.server.dhcp;
@@ -236,8 +234,8 @@ window.NetworksModule = (function () {
     async function save(c) {
         c.message = null;
         c.errors = {};
-        if (c.form.vlan.trim() && !/^\d+$/.test(c.form.vlan.trim()) && !(!c.isNew && c.server.default)) {
-            c.errors.vlan = 'must be a number between 2 and 4094';
+        if (c.form.vlan.trim() && !/^\d+$/.test(c.form.vlan.trim())) {
+            c.errors.vlan = (!c.isNew && c.server.default) ? 'must be a number between 1 and 4094' : 'must be a number between 2 and 4094';
             c.message = { text: 'Some settings need attention.', kind: 'error' };
             renderCard(c);
             return;

@@ -128,7 +128,7 @@ func (f FirewallConfig) FindForward(id string) (PortForward, bool) {
 // networkName is how a Local Network (or a VPN) is called in sentences.
 func (c NetworkConfig) networkName(id string) string {
 	if id == DefaultNetworkID {
-		return "LAN"
+		return c.LanDisplayName()
 	}
 	if n, ok := c.FindNetwork(id); ok {
 		return strings.TrimSpace(n.Name)

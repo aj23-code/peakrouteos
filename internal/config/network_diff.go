@@ -68,6 +68,14 @@ var networkSettings = []networkSetting{
 	{"lan_interfaces", "LAN ports", func(c NetworkConfig) string { return list(c.LanInterfaces) }},
 	{"lan_ip", "LAN IP address", func(c NetworkConfig) string { return text(c.LanIP) }},
 	{"lan_subnet", "LAN netmask", func(c NetworkConfig) string { return text(c.LanSubnet) }},
+	{"lan_unset_ports", "Ports nobody set up carry", func(c NetworkConfig) string {
+		if c.UnsetPortsCarryNothing() {
+			return "nothing"
+		}
+		return "the default network"
+	}},
+	{"lan_name", "Default network name", func(c NetworkConfig) string { return c.LanDisplayName() }},
+	{"lan_vlan", "Default network VLAN", func(c NetworkConfig) string { return strconv.Itoa(c.LanVLANID()) }},
 	{"lan_isolated", "Default network isolation", func(c NetworkConfig) string {
 		if c.LanIsolated {
 			return "isolated from other networks"
@@ -287,14 +295,17 @@ func diffNetworks(active, candidate NetworkConfig) []Change {
 func portNetworksText(c NetworkConfig, port string) string {
 	name := func(id string) string {
 		if id == DefaultNetworkID {
-			return "LAN (default)"
+			return c.LanDisplayName() + " (default)"
+		}
+		if id == NativeNone {
+			return "no untagged network"
 		}
 		if n, ok := c.FindNetwork(id); ok && strings.TrimSpace(n.Name) != "" {
 			return strings.TrimSpace(n.Name)
 		}
 		return id
 	}
-	pn := c.PortNetworks[port]
+	pn := c.PortNets(port)
 	out := "native " + name(pn.NativeID())
 	if len(pn.Tagged) > 0 {
 		tagged := make([]string, len(pn.Tagged))
@@ -469,7 +480,7 @@ func radioText(r WifiRadio) string {
 
 func localNetworkName(c NetworkConfig, id string) string {
 	if id == DefaultNetworkID {
-		return "LAN"
+		return c.LanDisplayName()
 	}
 	if n, ok := c.FindNetwork(id); ok && strings.TrimSpace(n.Name) != "" {
 		return strings.TrimSpace(n.Name)

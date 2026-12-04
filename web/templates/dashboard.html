@@ -660,6 +660,15 @@
           </div>
         </section>
 
+        <section class="card" id="ports-unset-card">
+          <label class="port-net-row"><span class="form-hint">A LAN port nobody has set up carries</span>
+            <select id="ports-unset" class="role-select" aria-label="What a LAN port with no settings carries">
+              <option value="default">The default network, untagged (the usual)</option>
+              <option value="none">Nothing: it stays down until you give it a network</option>
+            </select></label>
+          <p class="form-hint">Optional. With "nothing", a device plugged into a spare port reaches no network. Ports you set up above are not affected.</p>
+        </section>
+
         <div class="form-actions">
           <span id="ports-hint" class="form-hint"></span>
           <button type="button" id="ports-reset" class="cfg-btn cfg-btn--ghost" disabled>Reset</button>

@@ -83,7 +83,7 @@ type Counter struct {
 // ---- the view -------------------------------------------------------------------------------------------------
 
 func firewallTabs(c config.NetworkConfig) []FirewallTab {
-	tabs := []FirewallTab{{ID: config.DefaultNetworkID, Name: "LAN", Kind: "network", Default: true}}
+	tabs := []FirewallTab{{ID: config.DefaultNetworkID, Name: c.LanDisplayName(), Kind: "network", Default: true}}
 	for _, n := range c.Networks {
 		tabs = append(tabs, FirewallTab{ID: n.ID, Name: strings.TrimSpace(n.Name), Kind: "network"})
 	}

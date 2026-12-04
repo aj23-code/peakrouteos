@@ -24,7 +24,7 @@ type reservationsResponse struct {
 	Editable     bool          `json:"editable"`
 }
 
-// networkNameOf says which local network an address is in ("LAN" for the default network), or "".
+// networkNameOf says which local network an address is in (the default network by its name), or "".
 func networkNameOf(cfg config.NetworkConfig, ip string) string {
 	a, err := netip.ParseAddr(ip)
 	if err != nil {
@@ -48,7 +48,7 @@ func networkNameOf(cfg config.NetworkConfig, ip string) string {
 		return netip.PrefixFrom(base, ones).Masked().Contains(a)
 	}
 	if in(cfg.LanIP, cfg.LanSubnet) {
-		return "LAN"
+		return cfg.LanDisplayName()
 	}
 	for _, n := range cfg.Networks {
 		if in(n.IP, n.Netmask) {

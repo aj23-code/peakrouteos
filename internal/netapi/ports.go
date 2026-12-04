@@ -26,6 +26,7 @@ type Port struct {
 	// ids of the networks it carries as VLANs.
 	Native string   `json:"native"`
 	Tagged []string `json:"tagged"`
+	Set    bool     `json:"set"` // the port has settings of its own (otherwise it carries what ports nobody set up carry)
 }
 
 // NetworkRef names a network a port can carry.
@@ -39,7 +40,10 @@ type NetworkRef struct {
 type portsResponse struct {
 	Ports    []Port       `json:"ports"`
 	Networks []NetworkRef `json:"networks"` // what a LAN port can carry
-	Editable bool         `json:"editable"`
+	// What a LAN port nobody set up carries: "default" (the default network, untagged) or "none" (nothing).
+	UnsetPorts        string `json:"unset_ports"`
+	UnsetPortsPending bool   `json:"unset_ports_pending"`
+	Editable          bool   `json:"editable"`
 }
 
 // portNames lists every port that can be given a role: the hardware, in the order the system reports
@@ -108,20 +112,22 @@ func (a *API) portsView() (portsResponse, error) {
 		}
 		p.Tagged = []string{}
 		if p.Role == RoleLAN {
-			pn := draft.PortNetworks[name]
+			pn := draft.PortNets(name)
 			p.Native = pn.NativeID()
 			p.Tagged = append(p.Tagged, pn.Tagged...)
+			_, p.Set = draft.PortNetworks[name]
 		}
 		p.Pending = p.Role != p.ActiveRole
 		if !p.Pending && p.Role == RoleLAN {
 			// the same role, but a different set of networks
-			ap := active.PortNetworks[name]
+			ap := active.PortNets(name)
 			p.Pending = ap.NativeID() != p.Native || strings.Join(ap.Tagged, ",") != strings.Join(p.Tagged, ",")
 		}
 		resp.Ports = append(resp.Ports, p)
 	}
 
-	resp.Networks = []NetworkRef{{ID: lanID, Name: "LAN", VLAN: 1, Default: true}}
+	resp.UnsetPorts, resp.UnsetPortsPending = unsetPortsText(draft), unsetPortsText(draft) != unsetPortsText(active)
+	resp.Networks = []NetworkRef{{ID: lanID, Name: draft.LanDisplayName(), VLAN: draft.LanVLANID(), Default: true}}
 	for _, n := range draft.Networks {
 		resp.Networks = append(resp.Networks, NetworkRef{ID: n.ID, Name: n.Name, VLAN: n.VLAN})
 	}
@@ -146,6 +152,13 @@ func (a *API) HandlePorts(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, view)
 }
 
+func unsetPortsText(c config.NetworkConfig) string {
+	if c.UnsetPortsCarryNothing() {
+		return config.UnsetPortsNone
+	}
+	return config.UnsetPortsDefault
+}
+
 func (a *API) putPorts(w http.ResponseWriter, r *http.Request) {
 	if !a.requireEditable(w) {
 		return
@@ -157,8 +170,15 @@ func (a *API) putPorts(w http.ResponseWriter, r *http.Request) {
 			Native string   `json:"native"`
 			Tagged []string `json:"tagged"`
 		} `json:"networks"`
+		// Optional: what a LAN port nobody set up carries, "default" or "none". Left out, it stays as it is.
+		UnsetPorts *string `json:"unset_ports"`
 	}
 	if !decode(w, r, &req) {
+		return
+	}
+	if req.UnsetPorts != nil && *req.UnsetPorts != config.UnsetPortsDefault && *req.UnsetPorts != config.UnsetPortsNone {
+		fieldErrors(w, http.StatusBadRequest, "These port roles cannot be saved: unset_ports must be \"default\" or \"none\"",
+			[]config.FieldError{{Field: "unset_ports", Message: `must be "default" or "none"`}})
 		return
 	}
 	if len(req.Assignments) == 0 {
@@ -245,6 +265,13 @@ func (a *API) putPorts(w http.ResponseWriter, r *http.Request) {
 			c.Wan2.Interface = wans2[0]
 		}
 
+		if req.UnsetPorts != nil {
+			c.LanUnsetPorts = ""
+			if *req.UnsetPorts == config.UnsetPortsNone {
+				c.LanUnsetPorts = config.UnsetPortsNone
+			}
+		}
+
 		// a port that is no longer a LAN port carries no networks
 		for port := range c.PortNetworks {
 			if roles[port] != RoleLAN {
@@ -263,9 +290,13 @@ func (a *API) putPorts(w http.ResponseWriter, r *http.Request) {
 			for _, t := range in.Tagged {
 				pn.Tagged = append(pn.Tagged, strings.TrimSpace(t))
 			}
-			if pn.IsDefault() {
+			switch {
+			case pn.Native == config.NativeNone && len(pn.Tagged) == 0 && c.UnsetPortsCarryNothing():
+				delete(c.PortNetworks, port) // carrying nothing is what a port with no setting does
+			case pn.IsDefault() && !c.UnsetPortsCarryNothing():
 				delete(c.PortNetworks, port)
-			} else {
+			default:
+				// with ports nobody set up carrying nothing, a port that carries the default network says so
 				c.PortNetworks[port] = pn
 			}
 		}
@@ -276,7 +307,7 @@ func (a *API) putPorts(w http.ResponseWriter, r *http.Request) {
 			return config.ValidationError(problems)
 		}
 
-		if own := ownedErrors(c.Validate(), "wan_interface", "wan2.interface", "lan_interfaces", "port_networks"); len(own) > 0 {
+		if own := ownedErrors(c.Validate(), "wan_interface", "wan2.interface", "lan_interfaces", "port_networks", "lan_unset_ports"); len(own) > 0 {
 			problems = append(problems, own...)
 			return config.ValidationError(problems)
 		}

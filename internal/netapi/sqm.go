@@ -139,7 +139,7 @@ func (a *API) sqmNetworks(draft config.NetworkConfig) []sqmNetwork {
 		}
 		out = append(out, n)
 	}
-	add(config.DefaultNetworkID, "LAN")
+	add(config.DefaultNetworkID, draft.LanDisplayName())
 	for _, n := range draft.Networks {
 		add(n.ID, strings.TrimSpace(n.Name))
 	}

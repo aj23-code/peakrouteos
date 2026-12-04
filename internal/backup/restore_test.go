@@ -547,3 +547,37 @@ func TestTheInfoForThePage(t *testing.T) {
 		t.Fatal("something was applied that was not there")
 	}
 }
+
+// A router whose port carries nothing untagged keeps that when settings are restored with its own ports kept, and the backup's own name
+// and VLAN for the default network come along.
+func TestOwnTrunkPortsAndTheBackupsDefaultNetworkNameAndVLAN(t *testing.T) {
+	guest := config.Network{ID: "net2", Name: "Guest", VLAN: 20, IP: "10.20.0.1", Netmask: "255.255.255.0"}
+	a := newRouter(t, "alpha", []string{"eth0", "eth1"}, func(c *config.NetworkConfig) {
+		c.Networks = []config.Network{guest}
+		c.LanName, c.LanVLAN = "Trusted", 10
+	})
+	data := backupOf(t, a, false)
+	b := newRouter(t, "beta", []string{"enp1s0", "enp2s0"}, func(c *config.NetworkConfig) {
+		c.Networks = []config.Network{guest}
+		c.PortNetworks = map[string]config.PortNetworks{"enp2s0": {Native: config.NativeNone, Tagged: []string{"lan", "net2"}}}
+	})
+	b.use()
+	rep, err := b.svc.Inspect(data, pw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.svc.Restore(rep.Token, Options{Settings: true, KeepPorts: true}); err != nil {
+		t.Fatal(err)
+	}
+	st, _ := b.mgr.StagedNetworkConfig()
+	if st.LanName != "Trusted" || st.LanVLAN != 10 {
+		t.Fatalf("the backup's default network name and VLAN were lost: %q %d", st.LanName, st.LanVLAN)
+	}
+	pn := st.PortNetworks["enp2s0"]
+	if pn.Native != config.NativeNone || len(pn.Tagged) != 2 {
+		t.Fatalf("the trunk port lost what it carries: %+v", st.PortNetworks)
+	}
+	if err := st.Validate(); err != nil {
+		t.Fatal(err)
+	}
+}

@@ -14,6 +14,78 @@ import (
 // entries of NetworkConfig.Networks.
 const DefaultNetworkID = "lan"
 
+// NativeNone as a port's Native network means the port carries nothing untagged: untagged frames are dropped and only the tagged
+// networks pass. It is how the untagged VLAN is left unused on a trunk.
+const NativeNone = "none"
+
+// DefaultNetworkName and DefaultNetworkVLAN are what the default network is called and tagged as until a person changes them.
+const (
+	DefaultNetworkName = "LAN"
+	DefaultNetworkVLAN = 1
+)
+
+// LanDisplayName is the default network's name as every page shows it.
+func (c NetworkConfig) LanDisplayName() string {
+	if n := strings.TrimSpace(c.LanName); n != "" {
+		return n
+	}
+	return DefaultNetworkName
+}
+
+// LanVLANID is the default network's VLAN number (1 until changed).
+func (c NetworkConfig) LanVLANID() int {
+	if c.LanVLAN == 0 {
+		return DefaultNetworkVLAN
+	}
+	return c.LanVLAN
+}
+
+// What a LAN port with no setting carries (NetworkConfig.LanUnsetPorts).
+const (
+	UnsetPortsDefault = "default" // the default network untagged: how every router worked until this setting existed (also "")
+	UnsetPortsNone    = "none"    // nothing
+)
+
+// UnsetPortsCarryNothing reports whether a LAN port nobody set up carries no network.
+func (c NetworkConfig) UnsetPortsCarryNothing() bool { return c.LanUnsetPorts == UnsetPortsNone }
+
+// PortNets is what a LAN port carries: its own entry, or, when it has none, what the router does with ports nobody set up
+// (the default network untagged, or nothing). Always read a port through this, never the map.
+func (c NetworkConfig) PortNets(port string) PortNetworks {
+	if pn, ok := c.PortNetworks[port]; ok {
+		return pn
+	}
+	if c.UnsetPortsCarryNothing() {
+		return PortNetworks{Native: NativeNone}
+	}
+	return PortNetworks{}
+}
+
+// DefaultTaggedPorts are the LAN ports that carry the default network tagged, in port order.
+func (c NetworkConfig) DefaultTaggedPorts() []string {
+	var out []string
+	for _, port := range c.LanInterfaces {
+		for _, t := range c.PortNets(port).Tagged {
+			if t == DefaultNetworkID {
+				out = append(out, port)
+				break
+			}
+		}
+	}
+	return out
+}
+
+// NativeNonePorts are the LAN ports that carry nothing untagged: the ones set so, and, when ports nobody set up carry nothing, those.
+func (c NetworkConfig) NativeNonePorts() []string {
+	var out []string
+	for _, port := range c.LanInterfaces {
+		if c.PortNets(port).Native == NativeNone {
+			out = append(out, port)
+		}
+	}
+	return out
+}
+
 const (
 	MaxNetworks = 16
 	maxNetName  = 32
@@ -70,7 +142,12 @@ func (p PortNetworks) IsDefault() bool { return p.NativeID() == DefaultNetworkID
 
 // Bridged reports whether there are further networks, which changes how the LAN is built: each
 // network gets its own bridge and the firewall and DHCP files name every network.
-func (c NetworkConfig) Bridged() bool { return len(c.Networks) > 0 }
+//
+// A router that carries the default network tagged, or has a port with nothing untagged, is built the same way: the VLAN interfaces and
+// the bridge are the same. A router that does neither is built exactly as it always was.
+func (c NetworkConfig) Bridged() bool {
+	return len(c.Networks) > 0 || len(c.DefaultTaggedPorts()) > 0 || len(c.NativeNonePorts()) > 0
+}
 
 // NTPAddrs are the router's addresses on the networks that have it serve the time (the default network's first).
 func (c NetworkConfig) NTPAddrs() []string {
@@ -193,9 +270,25 @@ func (c NetworkConfig) validateNetworks(add func(field, format string, args ...a
 	if len(c.Networks) > MaxNetworks {
 		add("networks", "at most %d additional networks are supported", MaxNetworks)
 	}
-	if len(c.Networks) > 0 && c.DHCP == nil {
+	if c.Bridged() && c.DHCP == nil {
 		// Writing the DHCP file for the extra networks would overwrite whatever serves the default one
 		add("dhcp_enabled", "set up the DHCP server of the default network (even if only to turn it off) before adding networks")
+	}
+
+	if v := c.LanUnsetPorts; v != "" && v != UnsetPortsDefault && v != UnsetPortsNone {
+		add("lan_unset_ports", "must be %q or %q", UnsetPortsDefault, UnsetPortsNone)
+	}
+
+	// the default network's own name and VLAN
+	lanName := c.LanDisplayName()
+	switch {
+	case len(lanName) > maxNetName || !networkNamePattern.MatchString(lanName):
+		add("lan_name", "use 1 to %d letters, digits, spaces or . _ ( ) + - characters", maxNetName)
+	case strings.EqualFold(lanName, "default") || strings.EqualFold(lanName, "none"):
+		add("lan_name", "is a reserved word")
+	}
+	if c.LanVLANID() < 1 || c.LanVLANID() > 4094 {
+		add("lan_vlan", "must be between 1 and 4094")
 	}
 
 	// A problem shared by two networks (the same name, the same VLAN, overlapping subnets) is
@@ -214,6 +307,7 @@ func (c NetworkConfig) validateNetworks(add func(field, format string, args ...a
 	}
 
 	ids, names, vlans := map[string]int{}, map[string]int{}, map[int]int{}
+	lanLower := strings.ToLower(lanName)
 	for i, n := range c.Networks {
 		field := func(name string) string { return fmt.Sprintf("networks[%d].%s", i, name) }
 
@@ -237,15 +331,21 @@ func (c NetworkConfig) validateNetworks(add func(field, format string, args ...a
 		case hasKey(names, strings.ToLower(name)):
 			add(field("name"), "is used by another network")
 			add(fmt.Sprintf("networks[%d].name", names[strings.ToLower(name)]), "is used by another network")
-		case strings.EqualFold(name, "lan") || strings.EqualFold(name, "default"):
+		case strings.EqualFold(name, "lan") || strings.EqualFold(name, "default") || strings.EqualFold(name, lanLower):
 			add(field("name"), "is used by another network")
+			if strings.EqualFold(name, lanLower) {
+				add("lan_name", "is used by the network %q", name)
+			}
 		}
 		if !hasKey(names, strings.ToLower(name)) {
 			names[strings.ToLower(name)] = i
 		}
 
 		if n.VLAN < 2 || n.VLAN > 4094 {
-			add(field("vlan"), "must be between 2 and 4094 (VLAN 1 is the default network)")
+			add(field("vlan"), "must be between 2 and 4094 (VLAN 1 is kept for the default network)")
+		} else if n.VLAN == c.LanVLANID() {
+			add(field("vlan"), "is used by the default network (%s)", lanName)
+			add("lan_vlan", "is used by the network %q", strings.TrimSpace(n.Name))
 		} else if first, dup := vlans[n.VLAN]; dup {
 			add(field("vlan"), "is used by another network")
 			add(fmt.Sprintf("networks[%d].vlan", first), "is used by another network")
@@ -300,14 +400,23 @@ func (c NetworkConfig) validateNetworks(add func(field, format string, args ...a
 			add("port_networks."+port, "is not a LAN port")
 			continue
 		}
-		if native := pn.NativeID(); native != DefaultNetworkID && !hasKey(ids, native) {
+		if native := pn.NativeID(); native != DefaultNetworkID && native != NativeNone && !hasKey(ids, native) {
 			add(field("native"), "is not a network that exists")
+		}
+		if pn.Native == NativeNone && len(pn.Tagged) == 0 {
+			add(field("native"), "a port with no untagged network must carry at least one tagged network")
 		}
 		seen := map[string]bool{}
 		for _, t := range pn.Tagged {
 			switch {
+			case t == DefaultNetworkID && t == pn.NativeID():
+				add(field("tagged"), "the default network is already this port's native network")
+			case t == DefaultNetworkID && seen[t]:
+				add(field("tagged"), "%q is listed more than once", t)
 			case t == DefaultNetworkID:
-				add(field("tagged"), "the default network is not tagged; it is the native network of the ports that carry it")
+				if len(port)+1+len(strconv.Itoa(c.LanVLANID())) > 15 {
+					add(field("tagged"), "the port name %q is too long to carry VLAN %d (interface names are at most 15 characters)", port, c.LanVLANID())
+				}
 			case !hasKey(ids, t):
 				add(field("tagged"), "%q is not a network that exists", t)
 			case t == pn.NativeID():

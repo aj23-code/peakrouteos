@@ -10,6 +10,8 @@ window.PortsModule = (function () {
     let chosen = {};         // port name -> role currently selected in the table
     let networks = [];       // what a LAN port can carry: { id, name, vlan, default }
     let chosenNets = {};     // port name -> { native, tagged } currently selected
+    let unset = 'default';   // what the server says a LAN port with no settings carries: 'default' or 'none'
+    let unsetChosen = 'default';
     let dirty = false;       // the person changed something that is not saved yet
     let saving = false;
     let wired = false;
@@ -31,30 +33,39 @@ window.PortsModule = (function () {
     }
 
     const serverNets = (p) => ({ native: p.native || 'lan', tagged: (p.tagged || []).slice() });
-    const netsOf = (name) => chosenNets[name] || { native: 'lan', tagged: [] };
+    const implicitNets = (v) => ({ native: v === 'none' ? 'none' : 'lan', tagged: [] });
+    const netsOf = (name) => chosenNets[name] || implicitNets(unsetChosen);
     const sameNets = (a, b) => a.native === b.native && a.tagged.slice().sort().join(',') === b.tagged.slice().sort().join(',');
 
     function isDirty() {
         const saved = serverRoles();
-        return ports.some(p => chosen[p.name] !== saved[p.name] ||
+        return unsetChosen !== unset || ports.some(p => chosen[p.name] !== saved[p.name] ||
             (chosen[p.name] === 'lan' && p.role === 'lan' && !sameNets(netsOf(p.name), serverNets(p))));
     }
 
     // Only worth showing when there is more than the default network to choose from
-    const showNets = () => networks.length > 1;
+    const showNets = () => networks.length > 1 || unsetChosen === 'none' || unset === 'none';
 
     function netsHtml(p) {
         const cur = netsOf(p.name);
         const off = editable && !saving ? '' : ' disabled';
         const label = (n) => `${n.name} (VLAN ${n.vlan})`;
-        const options = networks.map(n => `<option value="${escapeHtml(n.id)}"${n.id === cur.native ? ' selected' : ''}>${escapeHtml(label(n))}</option>`).join('');
-        const tagged = networks.filter(n => !n.default && n.id !== cur.native).map(n =>
+        const options = networks.map(n => `<option value="${escapeHtml(n.id)}"${n.id === cur.native ? ' selected' : ''}>${escapeHtml(label(n))}</option>`).join('')
+            + `<option value="none"${cur.native === 'none' ? ' selected' : ''}>No untagged network</option>`;
+        const tagged = networks.filter(n => n.id !== cur.native).map(n =>
             `<label class="toggle toggle--small"><input type="checkbox" class="net-tagged" data-port="${escapeHtml(p.name)}" data-net="${escapeHtml(n.id)}"${cur.tagged.includes(n.id) ? ' checked' : ''}${off}> ${escapeHtml(label(n))}</label>`).join('');
         return `<div class="port-nets">
             <label class="port-net-row"><span class="form-hint">Untagged network</span>
                 <select class="role-select net-native" data-port="${escapeHtml(p.name)}" aria-label="Untagged network of ${escapeHtml(p.name)}"${off}>${options}</select></label>
             ${tagged ? `<div class="port-net-row"><span class="form-hint">Also carries, tagged</span><span class="port-tagged">${tagged}</span></div>` : ''}
         </div>`;
+    }
+
+    // Not a rule, only a warning: with no LAN port carrying the default network nothing can reach this router's web interface
+    function reachWarning() {
+        const lans = ports.filter(p => chosen[p.name] === 'lan');
+        const carries = lans.some(p => { const c = netsOf(p.name); return c.native === 'lan' || c.tagged.includes('lan'); });
+        return carries ? '' : 'No LAN port carries the default network, so nothing can reach this router\'s web interface once this is committed.';
     }
 
     // The same rules the server enforces, so the person hears it before pressing Save
@@ -118,8 +129,10 @@ window.PortsModule = (function () {
         dirty = isDirty();
         const issue = dirty ? problem() : '';
         const hint = $('ports-hint');
+        const unsetSelect = $('ports-unset');
+        if (unsetSelect) { unsetSelect.value = unsetChosen; unsetSelect.disabled = !editable || saving; }
         if (!editable) hint.textContent = 'A change is being applied or waits for confirmation: ports cannot be edited right now.';
-        else hint.textContent = issue;
+        else hint.textContent = issue || (dirty ? reachWarning() : '');
         hint.classList.toggle('form-hint--error', !!issue);
         $('ports-save').disabled = !editable || saving || !dirty || !!issue;
         $('ports-reset').disabled = saving || !dirty;
@@ -135,6 +148,8 @@ window.PortsModule = (function () {
         const previous = ports;
         ports = data.ports || [];
         networks = data.networks || [];
+        unset = data.unset_ports || 'default';
+        if (!dirty) unsetChosen = unset;
         editable = data.editable !== false;
 
         // Keep what the person is choosing; new ports (hardware plugged in) start at the server's value
@@ -155,12 +170,13 @@ window.PortsModule = (function () {
         render();
     }
 
-    // The networks of every port that is a LAN port in the choice; the server ignores the default-only ones
+    // The networks of the LAN ports the person changed; a port not mentioned keeps what it has (so a port nobody set up stays so)
     function networksToSend() {
         const out = {};
         ports.forEach(p => {
             if (chosen[p.name] !== 'lan') return;
             const c = netsOf(p.name);
+            if (p.role === 'lan' && sameNets(c, serverNets(p))) return;
             out[p.name] = { native: c.native === 'lan' ? '' : c.native, tagged: c.tagged };
         });
         return out;
@@ -175,7 +191,7 @@ window.PortsModule = (function () {
         const res = await apiFetch('/api/v1/ports', {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ assignments: chosen, networks: networksToSend() }),
+            body: JSON.stringify(Object.assign({ assignments: chosen, networks: networksToSend() }, unsetChosen !== unset ? { unset_ports: unsetChosen } : {})),
         });
         saving = false;
 
@@ -232,8 +248,20 @@ window.PortsModule = (function () {
             showMessage('');
             render();
         });
+        $('ports-unset').addEventListener('change', (e) => {
+            const before = unsetChosen;
+            unsetChosen = e.target.value === 'none' ? 'none' : 'default';
+            // a port with no settings of its own follows the choice at once, as it will once saved
+            ports.forEach(p => {
+                if (p.set || p.role !== 'lan') return;
+                if (sameNets(netsOf(p.name), implicitNets(before))) chosenNets[p.name] = implicitNets(unsetChosen);
+            });
+            showMessage('');
+            render();
+        });
         $('ports-save').addEventListener('click', save);
         $('ports-reset').addEventListener('click', () => {
+            unsetChosen = unset;
             chosen = serverRoles();
             chosenNets = {};
             ports.forEach(p => { chosenNets[p.name] = serverNets(p); });
