@@ -1,4 +1,4 @@
-# PeakRoute AP on the UniFi 6 Plus (U6+)
+# Frostline AP on the UniFi 6 Plus (U6+)
 
 PeakRoute AP (the access point build, `docs/access-point.md`) runs on the Ubiquiti UniFi 6 Plus: an MT7981A (two Cortex-A53, arm64),
 256 MB of RAM, a 4 GB eMMC, one gigabit port with PoE in, and an MT7976C radio (2.4 and 5 GHz at once, two Wi-Fi adapters to Linux).

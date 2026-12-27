@@ -11,6 +11,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the release notes list the commits since the previous tag
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
@@ -59,6 +61,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # the notes: what changed since the previous release of this product, then which file to download
+          { sh .github/scripts/changelog.sh "${GITHUB_REF_NAME}"; echo; echo "---"; echo; cat .github/release-notes.md; } > "$RUNNER_TEMP/notes.md"
           flags=""
           case "${GITHUB_REF_NAME}" in *-*) flags="--prerelease" ;; esac
-          gh release create "${GITHUB_REF_NAME}" dist/* --title "Frostline OS ${GITHUB_REF_NAME}" --notes-file .github/release-notes.md --generate-notes ${flags}
+          gh release create "${GITHUB_REF_NAME}" dist/* --title "Frostline OS ${GITHUB_REF_NAME}" --notes-file "$RUNNER_TEMP/notes.md" ${flags}

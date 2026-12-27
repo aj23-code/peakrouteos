@@ -1,4 +1,6 @@
-# IPv6 (plan, 2026-11-25: nothing of this is built yet)
+# IPv6
+
+Status: a plan (2026-11-25); nothing of it is built yet.
 
 Goal: a router whose networks have working, **firewalled** IPv6 next to IPv4, switched on and managed like everything else here
 (per network, drafts, review, commit, confirm), without breaking an IPv4-only router that does nothing with it. Standalone mode only.

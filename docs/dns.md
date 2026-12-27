@@ -1,4 +1,4 @@
-# PeakRoute OS DNS
+# DNS
 
 Status (2026-10-21): **all stages built** (the model, the files dnsmasq reads, the API, the page, the lookup test, and the polish and screenshots). This file was written first and every stage's commit updates it. It is meant to become the DNS chapter of the user documentation.
 

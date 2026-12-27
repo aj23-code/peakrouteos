@@ -1,4 +1,6 @@
-# Device pages, history, LLDP and SNMP (plan, 2026-11-28; phases 1 and 2 built 2026-11-28)
+# Device pages, history, LLDP and SNMP
+
+Status: planned 2026-11-28 and built in phases; what each phase built is in sections 3a to 3e.
 
 Goal: click a device's name in the Clients list and get **a page of its own** (like Meraki's client page): who it is, where it is
 connected (the Wi-Fi network and signal, or the **switch and port** it is plugged into), what it has used over time and what it is doing

@@ -1,4 +1,4 @@
-# PeakRoute OS VPN
+# VPN
 
 Status (2026-10-11): built, with WireGuard and OpenVPN, for site to site and for remote access. This file is a living
 document: every commit that changes the page updates it, and it is meant to become the VPN chapter of the user documentation.

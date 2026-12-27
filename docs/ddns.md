@@ -1,4 +1,4 @@
-# PeakRoute OS Dynamic DNS
+# Dynamic DNS
 
 Status (2026-10-11): built. Keeps a public name such as `home.example.com` pointed at the address the internet connection has right
 now, even when the provider changes it. The router tells the name's service whenever the address changes. This file is a living

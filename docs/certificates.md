@@ -1,4 +1,4 @@
-# PeakRoute OS Certificates
+# Certificates
 
 Status (2026-10-11): built. System, Certificates is the one place for every certificate on the router: the one of its own web
 interface, how to make computers and phones trust it, and the OpenVPN certificates. This file is a living document: every commit that

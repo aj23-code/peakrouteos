@@ -1,4 +1,6 @@
-# A second internet connection: failover and load balancing (2026-11-27: all five phases built; not yet run on a router with two lines)
+# A second internet connection: failover and load balancing
+
+Status (2026-11-27): all five phases built; not yet run on a router with two lines.
 
 Goal: a router that can have **two internet connections** (WAN and WAN 2), watches each one, and either **fails over** from the
 first to the second when the first stops working, or **balances** the networks' traffic over both, switched on and managed like

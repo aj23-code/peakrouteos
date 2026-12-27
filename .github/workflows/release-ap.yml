@@ -62,6 +62,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # the notes: what changed since the previous release of this product, then which file to download
+          { sh .github/scripts/changelog.sh "${GITHUB_REF_NAME}"; echo; echo "---"; echo; cat .github/release-notes-ap.md; } > "$RUNNER_TEMP/notes.md"
           flags=""
           case "${GITHUB_REF_NAME#ap-}" in *-*) flags="--prerelease" ;; esac
-          gh release create "${GITHUB_REF_NAME}" dist/* --title "Frostline AP ${GITHUB_REF_NAME#ap-}" --notes-file .github/release-notes-ap.md --generate-notes ${flags}
+          gh release create "${GITHUB_REF_NAME}" dist/* --title "Frostline AP ${GITHUB_REF_NAME#ap-}" --notes-file "$RUNNER_TEMP/notes.md" ${flags}

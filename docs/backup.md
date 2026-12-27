@@ -1,4 +1,4 @@
-# PeakRoute OS Backup and restore
+# Backup and restore
 
 Status (2026-10-12): built. System, Backup and restore makes one encrypted file with everything needed to set the router up again, and
 puts it back. This file is a living document: every commit that changes the page updates it, and it is meant to become the Backup and

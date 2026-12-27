@@ -1,4 +1,4 @@
-# PeakRoute OS settings
+# Settings
 
 Status (2026-10-11): built. System, Settings holds the choices that belong to the whole router rather than to one network or
 port. Like the network pages, everything here is saved as a **draft** and applied when you commit (the review shows each change in

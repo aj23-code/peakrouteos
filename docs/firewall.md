@@ -1,4 +1,4 @@
-# PeakRoute OS firewall
+# Firewall
 
 Status (2026-10-11): **all seven stages built** (the model, the ruleset, the API, the Rules, Port forwarding and Connections pages, and
 logging). What is deliberately left out is listed in section 12. This file was written first and every stage's commit updates it. It is meant to become the firewall chapter of the user documentation, so it

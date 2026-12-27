@@ -1,4 +1,4 @@
-# PeakRoute OS administrators
+# Administrators
 
 Status (2026-10-11): built. Who may sign in to the web interface, with what role, their passwords, and how long a session may
 sit idle. Unlike the network pages, **these changes take effect at once**: they are not part of the draft that is reviewed and

@@ -1,4 +1,4 @@
-# PeakRoute OS Diagnostics
+# Diagnostics
 
 Status (2026-10-11): built. System, Diagnostics holds the small tools for finding out why something does not work. They look; they
 change nothing, and they ask about what is running now, not about changes still in the draft. This file is a living document: every
