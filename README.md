@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="web/static/img/frostline.svg" width="96" alt="Frostline">
+</p>
+
 <h1 align="center">Frostline</h1>
 
 <p align="center">

@@ -135,12 +135,12 @@ func TestLessTransparencyIsAnsweredInBothLooks(t *testing.T) {
 	}
 }
 
-// every file of the web interface, by name
+// every text file of the web interface, by name (images are not text: their bytes would match the text checks by chance)
 func allAssets(t *testing.T) map[string]string {
 	t.Helper()
 	out := map[string]string{}
 	err := fs.WalkDir(Files, ".", func(name string, d fs.DirEntry, err error) error {
-		if err == nil && !d.IsDir() {
+		if err == nil && !d.IsDir() && !strings.HasSuffix(name, ".png") {
 			out[name] = asset(t, name)
 		}
 		return err

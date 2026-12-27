@@ -1578,6 +1578,17 @@ Ports.
 - **Clients** below 1440 px lays a row out as a grid (cell classes `c-...`); the table has explicit ARIA roles for that reason.
 - The preview in `dev-data/ui-preview` (port 8080) shows the product itself; the earlier mockup files are kept in its `mockup/`.
 
+### The Frostline icon (2026-12-26)
+
+Chosen by the user from two rounds of sketches ("A4, signal flake"): a six-armed snowflake whose arms end in network nodes and whose
+branches are two Wi-Fi arcs each. `web/static/img/frostline.svg` is the icon on its navy tile (`#0f2740`, mark `#8fd8ff`): the
+favicon of every page (`<link rel="icon">` in dashboard, login and first_run), the logo above the name on the sign-in and setup cards
+(`.header-logo`, 56 px) and the README's logo. `web/static/img/apple-touch-icon.png` (180 px, full-bleed tile, since iOS rounds the
+corners itself) is for phones' home screens; it was drawn with Pillow from the same geometry, not converted from the SVG (no SVG
+rasteriser here), so a change to the mark must change both. The sidebar's brand badge draws the mark inline in `currentColor`
+(`{{template "logo-frostline"}}` in nav.html, class `logo`, not `icon`, so the 1.8 stroke of `.icon` does not apply); it replaced
+the old `icon-frost` snowflake, which had no other use. Arms and arcs are written out (no `<use>`) so GitHub and old browsers draw it.
+
 ## 7c. Responsive layout (decided 2026-10-08)
 
 One site, not separate desktop and mobile sites: the same HTML5 page adapts with CSS media queries, so
