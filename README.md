@@ -6,7 +6,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/aj23-code/peakrouteos/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/aj23-code/peakrouteos?include_prereleases&label=release"></a>
+  <a href="https://github.com/aj23-code/peakrouteos/releases?q=Frostline+OS&expanded=true"><img alt="Latest router release" src="https://img.shields.io/github/v/release/aj23-code/peakrouteos?include_prereleases&filter=%21ap-*&label=router&style=for-the-badge"></a>
+  <a href="https://github.com/aj23-code/peakrouteos/releases?q=Frostline+AP&expanded=true"><img alt="Latest access point release" src="https://img.shields.io/github/v/release/aj23-code/peakrouteos?include_prereleases&filter=ap-v*&label=access%20point&style=for-the-badge"></a>
+  <br>
   <a href="CHANGELOG.md"><img alt="Changelog" src="https://img.shields.io/badge/changelog-every%20release-blue"></a>
 </p>
 
