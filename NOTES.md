@@ -1799,6 +1799,16 @@ every future page works on every screen automatically.
   workflows' tag is `$TAG` (`inputs.tag || github.ref_name`), never `GITHUB_REF_NAME`. Not yet run for real: the first Monday with
   security updates is the test.
 
+- **Code scanning alerts (2026-12-26).** Four were open. Fixed in code: `js/tainted-format-string` (`app.js` `api()` and `telemetry.js`
+  logged the request address inside the first argument of `console.error`, which the console reads as a format string when more
+  arguments follow; the address is now its own argument after `%s`) and `go/incorrect-integer-conversion` (`wireless/health.go` read
+  `frequency` as a 64-bit number and clamped it with `min` before `int()`, which CodeQL does not follow; now `ParseUint(..., 31)`, which
+  always fits). Judged by design, to dismiss with that reason: `go/disabled-certificate-check` in `netdevices/ap.go` (the access point's
+  self-made certificate is pinned by SHA-256 fingerprint in `VerifyPeerCertificate`, trust on first use, so `InsecureSkipVerify` only
+  turns off the authority check) and `go/request-forgery` there (only an administrator can set a watched device's address; it must be an
+  IPv4 address that is not loopback, unspecified or multicast, or a host name; the path is fixed). Known gap of trust on first use: the
+  monitoring token (read-only status) goes out on the very first poll before the certificate is pinned.
+
 - **AdGuard Home scan (2026-11-27).** `release.yml` runs `.github/scripts/scan-adguard.sh` on the AdGuard Home binary the build left in `build/adguardhome/` (govulncheck v1.10.0 built first and run in `-mode=binary`; exit 3 is "found"; the script always exits 0 for a finding and 2 when it could not run; the workflow ignores both) and writes the result to the job summary. Report only, by decision: pinning a version was left out. Test: `image/scanadguard_test.go` with a fake scanner.
 
 - **Device pages, phase 1 (2026-11-28; docs/device-pages.md, section 3a).** `network.UsageTracker` keeps `up` and `down` per hardware address (`Directions()`; the new file keys are `omitempty`, old files load as before). `internal/devhistory` (`Store`: `usage_min`, `usage_5m`, `presence`, `Compact` hourly; `Sampler`: a minute, router only, in main.go after the leases handler) and `internal/devices` (`Service.HandleClient/HandleHistory`, routes `GET /api/v1/clients/{mac}[/history]` next to the older method-less remove route: a method pattern is more specific, so both live). `internal/oui` reads the IEEE registry from `/usr/share/ieee-data` (`ieee-data` is in the image's package list; the .txt files and `iab.csv` are deleted). `netapi.HandleConnections` takes `?ip=`. UI: `device.js`, `view-device`, `app.js` (`deviceFromAddress`, `currentDevice`), `leases.js` (`client-link`). Open: DNS and firewall sections, a retention setting, the switch port (phases 2 and 3).

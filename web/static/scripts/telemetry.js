@@ -11,7 +11,7 @@ window.TelemetryModule = (function () {
         try {
             return await fetch(url);
         } catch (e) {
-            console.error(`Fetch error for ${url}:`, e);
+            console.error('Fetch error for %s:', url, e);
             return null;
         }
     }

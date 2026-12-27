@@ -28,7 +28,7 @@ async function apiFetch(url, options = {}) {
 
         return res;
     } catch (err) {
-        console.error(`[API Error] Request failed for ${url}:`, err);
+        console.error('[API Error] Request failed for %s:', url, err); // the address as an argument: a % in it is not read as a format
         return null;
     }
 }

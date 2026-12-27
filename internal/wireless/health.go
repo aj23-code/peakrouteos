@@ -51,7 +51,12 @@ func ParseSurvey(out string) []Survey {
 		}
 		switch k {
 		case "frequency":
-			list[cur].MHz = int(min(num(), 1<<20)) // far above any radio frequency; keeps the conversion in range
+			// parsed as at most 31 bits, so it always fits an int; a frequency is a few thousand MHz
+			if f := strings.Fields(v); len(f) > 0 {
+				if n, err := strconv.ParseUint(f[0], 10, 31); err == nil {
+					list[cur].MHz = int(n)
+				}
+			}
 			list[cur].InUse = strings.Contains(v, "[in use]")
 		case "noise":
 			f := strings.Fields(v)
