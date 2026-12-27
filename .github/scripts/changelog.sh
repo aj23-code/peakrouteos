@@ -3,6 +3,7 @@
 #
 #   changelog.sh <tag> [<previous tag>]   one release, in Markdown: the release notes' top half (release.yml, release-ap.yml)
 #   changelog.sh --all                    every release of both products, newest first: CHANGELOG.md
+#   changelog.sh --previous <tag>         the previous tag of the same product, or nothing (the release workflows use it)
 #
 # The router (tags v*) and the access point (tags ap-v*) are two series in one repository. A release is compared with the previous
 # tag of its own series that its history contains, and only commits that touch its own files are listed: the router leaves out the
@@ -23,8 +24,10 @@ paths() {
 	esac
 }
 
+# the nearest other tag of the series in the tag's history: on the same commit too (a rebuild for Debian's updates is a new tag on
+# the commit of the release it rebuilds)
 previous_tag() {
-	git describe --tags --abbrev=0 --match "$(series_pattern "$1")" "$1^" 2>/dev/null || true
+	git describe --tags --abbrev=0 --match "$(series_pattern "$1")" --exclude "$1" "$1" 2>/dev/null || true
 }
 
 # one release's changes, grouped by kind. $1 tag, $2 previous tag (may be empty: the first release), $3 heading level of the groups
@@ -55,7 +58,7 @@ changes() {
 		out[g] = out[g] line "\n"; n++
 	}
 	END {
-		if (n == 0) { print "No changes to this product since the previous release (built again from the same code)."; exit }
+		if (n == 0) { print "No code changes since the previous release: built again from the same code, with the Debian packages of the day.\n"; exit }
 		split("New|Fixes|Interface|Faster|Documentation|Under the hood", name, "|")
 		for (g = 1; g <= 6; g++) if (out[g] != "") printf "%s %s\n\n%s\n", h, name[g], out[g]
 	}'
@@ -97,6 +100,7 @@ EOF
 
 case "${1:-}" in
 --all) all ;;
+--previous) previous_tag "${2:?usage: $0 --previous <tag>}" ;;
 '' | -*) echo "usage: $0 <tag> [<previous tag>] | --all" >&2; exit 2 ;;
 *) one "$@" ;;
 esac

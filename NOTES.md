@@ -1782,6 +1782,23 @@ every future page works on every screen automatically.
 
 - **Debian checks (2026-11-27).** `buildImage.sh` installs `intel-microcode` and `amd64-microcode` after the security `dist-upgrade` (before `update-initramfs -u -k all`, which puts the microcode at the start of the initramfs) and writes `packages.txt` (`dpkg-query`, "name version") to `peakroute-os-amd64-generic-<version>.packages`; `release.yml` attaches it (the updater only reads assets ending `.update`, so it is not mistaken for one). `debian-security.yml` (Mondays, or by hand) downloads the newest `v*` release's list, runs `.github/scripts/debian-updates.sh` in `debian:trixie` with the build's sources, and opens, updates or closes an issue "Debian has newer packages than <tag>". Tested: the script with a fake archive (`image/debianupdates_test.go`) and for real in a `debian:trixie` container with podman. A security fix can be older than a point release's version of the same package (openssl: main has 3.5.9, security 3.5.7): it is reported as an update.
 
+- **Weekly security rebuilds (2026-12-26, the user's call).** The weekly `debian-security` check used to open an issue only. Now
+  `debian-security.yml` calls `debian-check.yml` once per product (prefix `v`, `ap-v`; the former matrix job, made reusable so that its
+  result can drive another job) and, when the newest release has **security** updates in trixie-security, calls `release.yml` or
+  `release-ap.yml` (`workflow_call`, inputs `tag` and `commit`, `secrets: inherit`) to build the next patch version
+  (`.github/scripts/next-patch.sh`: v2.0.4-beta gives v2.0.5-beta; a version already tagged is skipped) **from the commit of the release it
+  rebuilds**: the same code with the day's packages, never unreleased master work. The tag does not exist until `gh release create
+  --target <commit>` publishes, so a build that fails (the Go vulnerability check, for one) leaves no tag behind; inside the run a local
+  tag stands in for the scripts. The release workflows take `changelog.sh`, `package-changes.sh` and the static notes from a second,
+  sparse checkout of the workflow's own commit (`.release-tools`), because an older commit being rebuilt may not have them. Only other
+  updates (trixie-updates, point releases): the issue as before; a security rebuild closes the product's open issue. Devices offer a
+  rebuild like any release (nothing installs by itself; automatic updates wait for stable). Every release's notes now also list the
+  Debian packages that changed since the previous release (`package-changes.sh`, from the two releases' `.packages` files), in a folded
+  list. `changelog.sh --previous <tag>` gives the previous tag of the series, and now also finds one on the same commit (`git describe
+  --exclude <tag> <tag>`, was `<tag>^`), which a rebuild needs; for a rebuild the notes say there were no code changes. The release
+  workflows' tag is `$TAG` (`inputs.tag || github.ref_name`), never `GITHUB_REF_NAME`. Not yet run for real: the first Monday with
+  security updates is the test.
+
 - **AdGuard Home scan (2026-11-27).** `release.yml` runs `.github/scripts/scan-adguard.sh` on the AdGuard Home binary the build left in `build/adguardhome/` (govulncheck v1.10.0 built first and run in `-mode=binary`; exit 3 is "found"; the script always exits 0 for a finding and 2 when it could not run; the workflow ignores both) and writes the result to the job summary. Report only, by decision: pinning a version was left out. Test: `image/scanadguard_test.go` with a fake scanner.
 
 - **Device pages, phase 1 (2026-11-28; docs/device-pages.md, section 3a).** `network.UsageTracker` keeps `up` and `down` per hardware address (`Directions()`; the new file keys are `omitempty`, old files load as before). `internal/devhistory` (`Store`: `usage_min`, `usage_5m`, `presence`, `Compact` hourly; `Sampler`: a minute, router only, in main.go after the leases handler) and `internal/devices` (`Service.HandleClient/HandleHistory`, routes `GET /api/v1/clients/{mac}[/history]` next to the older method-less remove route: a method pattern is more specific, so both live). `internal/oui` reads the IEEE registry from `/usr/share/ieee-data` (`ieee-data` is in the image's package list; the .txt files and `iab.csv` are deleted). `netapi.HandleConnections` takes `?ip=`. UI: `device.js`, `view-device`, `app.js` (`deviceFromAddress`, `currentDevice`), `leases.js` (`client-link`). Open: DNS and firewall sections, a retention setting, the switch port (phases 2 and 3).

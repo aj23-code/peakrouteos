@@ -6,6 +6,36 @@ lists the commits between it and the previous release of the same product. The s
 
 This file is made from the commit history: `.github/scripts/changelog.sh --all > CHANGELOG.md` (run it after each release).
 
+## Frostline AP v1.0.2-beta (2026-12-26)
+
+Since v1.0.1-beta. [Commits](https://github.com/aj23-code/peakrouteos/compare/ap-v1.0.1-beta...ap-v1.0.2-beta)
+
+### New
+
+- **UI:** The Frostline icon: favicon, home-screen icon, sign-in and setup logo, sidebar badge and README (a8c0e2d)
+
+### Under the hood
+
+- **Go:** Go 1.27.5, which fixes six standard library vulnerabilities the release check found (net/http, http2, mime/multipart, encoding/json) (2483c02)
+
+## Frostline OS v2.0.4-beta (2026-12-26)
+
+Since v2.0.3-beta. [Commits](https://github.com/aj23-code/peakrouteos/compare/v2.0.3-beta...v2.0.4-beta)
+
+### New
+
+- **UI:** The Frostline icon: favicon, home-screen icon, sign-in and setup logo, sidebar badge and README (a8c0e2d)
+
+### Documentation
+
+- **Readme:** Latest router and access point release buttons under the title (94a0bd8)
+- Presentable README, docs index and contributor guide; release notes list what changed since the previous release (a06e6f0)
+- HANDOFF.md for picking the project back up (091c194)
+
+### Under the hood
+
+- **Go:** Go 1.27.5, which fixes six standard library vulnerabilities the release check found (net/http, http2, mime/multipart, encoding/json) (2483c02)
+
 ## Frostline AP v1.0.1-beta (2026-12-04)
 
 Since v1.0.0-beta. [Commits](https://github.com/aj23-code/peakrouteos/compare/ap-v1.0.0-beta...ap-v1.0.1-beta)

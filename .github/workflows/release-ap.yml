@@ -5,15 +5,36 @@ name: release-ap
 on:
   push:
     tags: ["ap-v*"]
+  # the weekly debian-security workflow, with a new tag and the commit of the release it rebuilds (release.yml says more)
+  workflow_call:
+    inputs:
+      tag:
+        description: the version to publish (ap-v1.0.3-beta)
+        type: string
+        required: true
+      commit:
+        description: the commit to build
+        type: string
+        required: true
 permissions:
   contents: write
 jobs:
   release:
     runs-on: ubuntu-latest
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+      COMMIT: ${{ inputs.commit || github.sha }}
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ inputs.commit || github.ref }}
           fetch-depth: 0 # the image's version comes from the tags
+      - uses: actions/checkout@v7
+        with:
+          path: .release-tools
+          sparse-checkout: .github
+      - name: The tag, here (a rebuild publishes a tag that does not exist yet)
+        run: git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null || git tag "${TAG}" HEAD
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
@@ -37,14 +58,14 @@ jobs:
       - name: Build for the UniFi 6 Plus
         env:
           UPDATE_REPO: ${{ github.repository }}
-          UPDATE_NOTES: Release ${{ github.ref_name }}
+          UPDATE_NOTES: Release ${{ env.TAG }}
         run: |
           # the version is the tag without the product's prefix: ap-v0.1.0 is v0.1.0
-          PEAKROUTE_VERSION="${GITHUB_REF_NAME#ap-}" BUILD_DIR=/var/tmp/peakroute-build-ubnt-u6plus ./buildImageU6Plus.sh
+          PEAKROUTE_VERSION="${TAG#ap-}" BUILD_DIR=/var/tmp/peakroute-build-ubnt-u6plus ./buildImageU6Plus.sh
       - name: Package
         run: |
           mkdir -p dist
-          name="peakroute-ap-arm64-ubnt-u6plus-${GITHUB_REF_NAME#ap-}"
+          name="peakroute-ap-arm64-ubnt-u6plus-${TAG#ap-}"
           cd out/ubnt-u6plus
           mv "${name}.update" "${name}.update.sha256" "${name}.fit" "${name}.fit.sha256" "${name}.packages" ../../dist/
           # the root file system for an install is mostly empty space: compressed, and checked as it will be downloaded
@@ -55,7 +76,7 @@ jobs:
         env:
           RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
         run: |
-          name="peakroute-ap-arm64-ubnt-u6plus-${GITHUB_REF_NAME#ap-}"
+          name="peakroute-ap-arm64-ubnt-u6plus-${TAG#ap-}"
           go run ./cmd/peakroute-sign sign "dist/${name}.update" "dist/${name}.fit" "dist/${name}.rootfs.gz"
           go run ./cmd/peakroute-sign verify "dist/${name}.update" "dist/${name}.fit" "dist/${name}.rootfs.gz"
       - name: Publish
@@ -63,7 +84,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           # the notes: what changed since the previous release of this product, then which file to download
-          { sh .github/scripts/changelog.sh "${GITHUB_REF_NAME}"; echo; echo "---"; echo; cat .github/release-notes-ap.md; } > "$RUNNER_TEMP/notes.md"
+          tools=.release-tools/.github
+          prev=$(sh "$tools/scripts/changelog.sh" --previous "${TAG}")
+          {
+            sh "$tools/scripts/changelog.sh" "${TAG}"
+            echo
+            if [ -n "$prev" ] && gh release download "$prev" --pattern '*.packages' --output "$RUNNER_TEMP/previous.packages" 2>/dev/null; then
+              sh "$tools/scripts/package-changes.sh" "$RUNNER_TEMP/previous.packages" dist/*.packages "$prev"
+            fi
+            echo "---"; echo
+            cat "$tools/release-notes-ap.md"
+          } > "$RUNNER_TEMP/notes.md"
           flags=""
-          case "${GITHUB_REF_NAME#ap-}" in *-*) flags="--prerelease" ;; esac
-          gh release create "${GITHUB_REF_NAME}" dist/* --title "Frostline AP ${GITHUB_REF_NAME#ap-}" --notes-file "$RUNNER_TEMP/notes.md" ${flags}
+          case "${TAG#ap-}" in *-*) flags="--prerelease" ;; esac
+          gh release create "${TAG}" dist/* --target "${COMMIT}" --title "Frostline AP ${TAG#ap-}" --notes-file "$RUNNER_TEMP/notes.md" ${flags}

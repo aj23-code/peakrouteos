@@ -1,0 +1,105 @@
+name: debian-check
+# One product's half of the weekly debian-security workflow (which says what this is for): compare the newest release's Debian packages
+# with what Debian has now. Security updates: say which version should be built (the next patch version, on the same commit), and
+# debian-security builds it with release.yml or release-ap.yml. Only other updates: an issue says so, as before.
+on:
+  workflow_call:
+    inputs:
+      prefix:
+        type: string
+        required: true
+      what:
+        type: string
+        required: true
+    outputs:
+      tag:
+        description: the version to build for Debian's security updates, or empty
+        value: ${{ jobs.compare.outputs.tag }}
+      commit:
+        description: the commit of the release it rebuilds
+        value: ${{ jobs.compare.outputs.commit }}
+permissions:
+  contents: read
+  issues: write
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.say.outputs.tag }}
+      commit: ${{ steps.say.outputs.commit }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PREFIX: ${{ inputs.prefix }}
+      WHAT: ${{ inputs.what }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the tags: the rebuild goes on the commit of the release it rebuilds
+      - name: The newest ${{ inputs.what }} release and its package list
+        id: release
+        run: |
+          tag=$(gh release list --limit 30 --json tagName,isDraft --jq '[.[] | select(.isDraft | not) | select(.tagName | startswith(env.PREFIX)) | select(.tagName[(env.PREFIX | length):] | test("^[0-9]"))][0].tagName')
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+          if [ -z "$tag" ]; then echo "found=no" >> "$GITHUB_OUTPUT"; echo "No ${WHAT} release yet." >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
+          if gh release download "$tag" --pattern '*.packages' --output packages.txt 2>/dev/null && [ -s packages.txt ]; then
+            echo "found=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "found=no" >> "$GITHUB_OUTPUT"
+            echo "${tag} has no package list (the next release has one): nothing to compare until the next release." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: What Debian has published since
+        if: steps.release.outputs.found == 'yes'
+        run: |
+          docker run --rm -v "$PWD":/w debian:trixie sh -c '
+            rm -f /etc/apt/sources.list.d/debian.sources
+            cat > /etc/apt/sources.list <<SOURCES
+          deb http://deb.debian.org/debian trixie main non-free-firmware
+          deb http://deb.debian.org/debian trixie-updates main non-free-firmware
+          deb http://deb.debian.org/debian-security trixie-security main non-free-firmware
+          SOURCES
+            apt-get update -q >/dev/null
+            sh /w/.github/scripts/debian-updates.sh /w/packages.txt > /w/updates.txt'
+          wc -l < updates.txt
+      - name: Say so
+        id: say
+        if: steps.release.outputs.found == 'yes'
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          security=$(grep -c '(security)$' updates.txt || true)
+          other=$(grep -c '(update)$' updates.txt || true)
+          # this product's own issue: "...than v1.9.0-beta" for the router, "...than ap-v0.6.2-alpha" for the access point
+          open=$(gh issue list --state open --search '"Debian has newer packages than" in:title' --json number,title --jq '[.[] | select(.title | startswith("Debian has newer packages than " + env.PREFIX))][0].number // empty')
+          if [ "$security" -eq 0 ] && [ "$other" -eq 0 ]; then
+            echo "${TAG} is up to date with Debian." >> "$GITHUB_STEP_SUMMARY"
+            if [ -n "$open" ]; then gh issue close "$open" --comment "${TAG} is up to date with Debian again."; fi
+            exit 0
+          fi
+          if [ "$security" -gt 0 ]; then
+            # rebuild the release as the next patch version (v2.0.4-beta: v2.0.5-beta), on its own commit: the same code, Debian's packages of today
+            next=$(sh .github/scripts/next-patch.sh "$TAG" || true)
+            # a version may have been taken by hand meanwhile
+            while [ -n "$next" ] && git rev-parse -q --verify "refs/tags/${next}" >/dev/null; do next=$(sh .github/scripts/next-patch.sh "$next"); done
+            if [ -z "$next" ]; then echo "${TAG} is not a version this workflow can count up from: not rebuilt." >> "$GITHUB_STEP_SUMMARY"; exit 1; fi
+            commit=$(git rev-list -n 1 "$TAG")
+            echo "tag=${next}" >> "$GITHUB_OUTPUT"
+            echo "commit=${commit}" >> "$GITHUB_OUTPUT"
+            { echo "**${security} security updates** in Debian since ${TAG}: building ${next} (the same code, on ${commit:0:7}, with today's packages)."; echo; echo '```'; cat updates.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            if [ -n "$open" ]; then gh issue close "$open" --comment "Debian has ${security} security updates: ${next} is being built with them."; fi
+            exit 0
+          fi
+          title="Debian has newer packages than ${TAG}: ${security} security, ${other} other"
+          {
+            echo "The newest release (${TAG}) was built with the packages Debian had that day. Debian now has newer ones. Devices get them with the next release: tag one (every build brings the packages up to date) when the security ones matter."
+            echo
+            echo "**${security} security updates** (trixie-security) and **${other} other updates** (trixie-updates and point releases):"
+            echo
+            echo '```'
+            head -150 updates.txt
+            echo '```'
+            if [ "$(wc -l < updates.txt)" -gt 150 ]; then echo "(and $(( $(wc -l < updates.txt) - 150 )) more)"; fi
+            echo
+            echo "Checked by the weekly debian-security workflow; this issue is updated while something is behind and closed when a release has caught up."
+          } > body.md
+          cat body.md >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$open" ]; then gh issue edit "$open" --title "$title" --body-file body.md; else gh issue create --title "$title" --body-file body.md; fi

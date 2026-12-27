@@ -80,6 +80,10 @@ page in `docs/`.
    with a hyphen is a pre-release; devices offer those only when *Include pre-releases* is on.
 3. Bring the changelog up to date: `.github/scripts/changelog.sh --all > CHANGELOG.md`, then commit it.
 
+Every Monday the *debian-security* workflow checks the newest release of each product against Debian. When Debian has security
+updates for it, the workflow builds that release again from the same commit as the next patch version (`v2.0.4-beta` becomes
+`v2.0.5-beta`) and publishes it like any release; other updates only open an issue.
+
 The workflow builds, signs and publishes the release. Its notes are what changed since the previous release of the same product
-(`.github/scripts/changelog.sh <tag>`), followed by which file to download (`.github/release-notes.md` or
+(`.github/scripts/changelog.sh <tag>`), then the Debian packages that changed (`.github/scripts/package-changes.sh`), then which file to download (`.github/release-notes.md` or
 `.github/release-notes-ap.md`). The release steps in full are in [Updates](updates.md), "Building releases" and "Signed releases".

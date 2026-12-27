@@ -1,18 +1,41 @@
 name: release
 # Pushing a version tag (v0.10.0, v0.11.0-beta) builds the image and the update bundle and attaches them to a GitHub release
 # (docs/updates.md, section 7). A tag with a hyphen is a pre-release: devices only offer it when "include pre-releases" is on.
+# The weekly debian-security workflow calls it too, with a new tag and the commit of the release it rebuilds for Debian's security
+# updates (the tag is made when the release is published, so a build that fails leaves no tag behind).
 on:
   push:
     tags: ["v*"]
+  workflow_call:
+    inputs:
+      tag:
+        description: the version to publish (v2.0.5-beta)
+        type: string
+        required: true
+      commit:
+        description: the commit to build
+        type: string
+        required: true
 permissions:
   contents: write
 jobs:
   release:
     runs-on: ubuntu-latest
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+      COMMIT: ${{ inputs.commit || github.sha }}
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ inputs.commit || github.ref }}
           fetch-depth: 0 # the release notes list the commits since the previous tag
+      # the release scripts of the workflow's own commit: an older commit rebuilt by the weekly workflow may not have them yet
+      - uses: actions/checkout@v7
+        with:
+          path: .release-tools
+          sparse-checkout: .github
+      - name: The tag, here (a rebuild publishes a tag that does not exist yet)
+        run: git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null || git tag "${TAG}" HEAD
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
@@ -28,9 +51,9 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y debootstrap fdisk dosfstools e2fsprogs wget pigz
       - name: Build the image and the update bundle
         env:
-          VERSION: ${{ github.ref_name }}
+          VERSION: ${{ env.TAG }}
           UPDATE_REPO: ${{ github.repository }}
-          UPDATE_NOTES: Release ${{ github.ref_name }}
+          UPDATE_NOTES: Release ${{ env.TAG }}
         run: ./full_build.sh
       - name: Scan AdGuard Home (reports, never fails the release)
         run: |
@@ -43,7 +66,7 @@ jobs:
         run: |
           mkdir -p dist
           # every file is named for the product (os: the router), its processors and its board: peakroute-os-amd64-generic-<tag>
-          name="peakroute-os-amd64-generic-${GITHUB_REF_NAME}"
+          name="peakroute-os-amd64-generic-${TAG}"
           mv "${name}.update" "${name}.update.sha256" "${name}.packages" dist/
           # a release file may be at most 2 GiB: the disk image is mostly empty space and compresses far below that
           pigz -6 -c peakroute-os.img > "dist/${name}.img.gz"
@@ -53,7 +76,7 @@ jobs:
         env:
           RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
         run: |
-          name="peakroute-os-amd64-generic-${GITHUB_REF_NAME}"
+          name="peakroute-os-amd64-generic-${TAG}"
           go run ./cmd/peakroute-sign sign "dist/${name}.update" "dist/${name}.img.gz"
           # the signature must be one the software built from this tag accepts, so a wrong key is found now and not on a router
           go run ./cmd/peakroute-sign verify "dist/${name}.update" "dist/${name}.img.gz"
@@ -61,8 +84,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # the notes: what changed since the previous release of this product, then which file to download
-          { sh .github/scripts/changelog.sh "${GITHUB_REF_NAME}"; echo; echo "---"; echo; cat .github/release-notes.md; } > "$RUNNER_TEMP/notes.md"
+          tools=.release-tools/.github
+          # the notes: what changed since the previous release of this product, the Debian packages that changed, then which file to download
+          prev=$(sh "$tools/scripts/changelog.sh" --previous "${TAG}")
+          {
+            sh "$tools/scripts/changelog.sh" "${TAG}"
+            echo
+            if [ -n "$prev" ] && gh release download "$prev" --pattern '*.packages' --output "$RUNNER_TEMP/previous.packages" 2>/dev/null; then
+              sh "$tools/scripts/package-changes.sh" "$RUNNER_TEMP/previous.packages" dist/*.packages "$prev"
+            fi
+            echo "---"; echo
+            cat "$tools/release-notes.md"
+          } > "$RUNNER_TEMP/notes.md"
           flags=""
-          case "${GITHUB_REF_NAME}" in *-*) flags="--prerelease" ;; esac
-          gh release create "${GITHUB_REF_NAME}" dist/* --title "Frostline OS ${GITHUB_REF_NAME}" --notes-file "$RUNNER_TEMP/notes.md" ${flags}
+          case "${TAG}" in *-*) flags="--prerelease" ;; esac
+          gh release create "${TAG}" dist/* --target "${COMMIT}" --title "Frostline OS ${TAG}" --notes-file "$RUNNER_TEMP/notes.md" ${flags}
