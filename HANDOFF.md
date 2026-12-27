@@ -68,8 +68,9 @@ live router can still update itself. Only visible names say Frostline (NOTES.md 
 - Hardware tests not yet done: update from an older version; backup, factory reset, restore; power cut
   during an update; AP signed update; AdGuard Home settings restore; WAN failover; an SNMP switch (if the gear
   exists).
-- Clear four GitHub code-scanning alerts judged no real risk (`netdevices/ap.go` request and certificate
-  check, `app.js` log format, `wireless/health.go` conversion).
+- Two GitHub code-scanning alerts stay open, by the user's choice (2026-12-26: fixed two, did not dismiss these):
+  `go/request-forgery` and `go/disabled-certificate-check` in `netdevices/ap.go`, judged by design (NOTES.md, "Code
+  scanning alerts"). Do not dismiss them without asking.
 - Known product bugs from a UI review, unfixed (reports in `dev-data/ui-preview/design/review.md`, which is
   gitignored and local to the laptop): a see-through commit banner, focus lost on auto refresh, offline
   devices counted as connected, the failover form ignoring bad input. Other tabs than Internet still drop
